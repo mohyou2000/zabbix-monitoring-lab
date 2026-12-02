@@ -16,6 +16,7 @@ Web UI: http://localhost:8080 (default login Admin / zabbix, change it right awa
 - Linux agent monitoring (CPU, memory, disk, network)
 - Alert severity and trigger tuning to cut noise
 - Automating host registration with the API (`scripts/add_host.py`)
+- Quick API health check (`scripts/health_check.py`): version, host count, active problems by severity
 
 ## Add a host with the API
 ```bash
