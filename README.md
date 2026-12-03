@@ -24,3 +24,8 @@ export ZABBIX_URL=http://localhost:8080/api_jsonrpc.php
 export ZABBIX_TOKEN=<api token created in the UI>
 python3 scripts/add_host.py lab-linux-01 172.20.0.10 "Linux servers" "Linux by Zabbix agent"
 ```
+
+## Zabbix templates
+`templates/template_app_haproxy_by_agent.yaml`: original template that monitors HAProxy through the agent and `scripts/haproxy_stats.py` (stats socket, no HTTP page needed): process metrics, LLD discovery of frontends/backends/servers, per-proxy items and down/5xx triggers. Written by hand, inspired by the official Zabbix HAProxy template (zabbix/zabbix, templates/app/haproxy_http) which uses the HTTP stats page instead. No code copied.
+
+`python3 scripts/validate_templates.py templates/*.yaml` checks template structure (UUIDs, key references, master items, trigger expressions) before importing. Tested here against saved HAProxy output in `tests/fixtures/`; not yet imported into a live Zabbix server.

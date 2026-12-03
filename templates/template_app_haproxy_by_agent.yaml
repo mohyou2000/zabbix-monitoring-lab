@@ -1,0 +1,244 @@
+zabbix_export:
+  version: '6.0'
+  date: '2026-12-03T09:30:00Z'
+  groups:
+  - uuid: 948df533c6344bee90c7855ce10065ce
+    name: Templates/Applications
+  templates:
+  - uuid: 73376d3c5b784436badc9587f93941c9
+    template: HAProxy by agent
+    name: HAProxy by agent
+    description: 'Monitors HAProxy through the Zabbix agent and the haproxy_stats.py
+
+      userparameter script in this repo (no HTTP stats page needed).
+
+
+      Setup:
+
+      1. Enable the HAProxy stats socket (stats socket /run/haproxy/admin.sock mode 660 level admin).
+
+      2. Copy scripts/haproxy_stats.py to the HAProxy host and add the UserParameter lines from its docstring.
+
+      3. Link this template to the host.
+
+
+      Lab / learning project. Written by hand, inspired by the official Zabbix
+
+      HAProxy template (zabbix/zabbix templates/app/haproxy_http) which uses the
+
+      HTTP stats page instead. No code or text was copied from it.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: ff1597af918d436c9668c0af360b82f9
+      name: Get info
+      type: ZABBIX_ACTIVE
+      key: haproxy.info.raw
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Raw 'show info' JSON from haproxy_stats.py.
+      tags:
+      - tag: component
+        value: haproxy
+    - uuid: ff14691c7a42467992481c8f8096974b
+      name: Get stats
+      type: ZABBIX_ACTIVE
+      key: haproxy.stats.csv
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      description: Raw 'show stat' CSV from haproxy_stats.py.
+      tags:
+      - tag: component
+        value: haproxy
+    - uuid: 97cc0b1e731543e3af6de7df1e4e8dd2
+      name: Uptime
+      type: DEPENDENT
+      key: haproxy.info.uptime
+      value_type: UNSIGNED
+      units: uptime
+      master_item:
+        key: haproxy.info.raw
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.Uptime_sec
+      tags:
+      - tag: component
+        value: haproxy
+    - uuid: a9645ce0e26a47aaa2f672b352e4088c
+      name: Current connections
+      type: DEPENDENT
+      key: haproxy.info.currconns
+      value_type: UNSIGNED
+      master_item:
+        key: haproxy.info.raw
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.CurrConns
+      tags:
+      - tag: component
+        value: haproxy
+    - uuid: 4cec4bf8d6e9433393f41efaac81098e
+      name: Max connections
+      type: DEPENDENT
+      key: haproxy.info.maxconn
+      value_type: UNSIGNED
+      master_item:
+        key: haproxy.info.raw
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.Maxconn
+      tags:
+      - tag: component
+        value: haproxy
+    - uuid: 4037e479aaf5461fbe3d5493ac2516d1
+      name: Session rate
+      type: DEPENDENT
+      key: haproxy.info.sess_rate
+      value_type: FLOAT
+      units: rps
+      master_item:
+        key: haproxy.info.raw
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.SessRate
+      tags:
+      - tag: component
+        value: haproxy
+    discovery_rules:
+    - uuid: ed20007cc5ff469e93e525125d07db9b
+      name: Proxy discovery
+      type: ZABBIX_ACTIVE
+      key: haproxy.discovery
+      delay: 1h
+      description: Discovers frontends, backends and servers from 'show stat'.
+      item_prototypes:
+      - uuid: b921d6713e104fb9ae03bd3c9908572e
+        name: 'Proxy {#NAME}: Current sessions'
+        type: DEPENDENT
+        key: haproxy.proxy.scur[{#NAME}]
+        value_type: UNSIGNED
+        master_item:
+          key: haproxy.stats.csv
+        preprocessing:
+        - type: CSV_TO_JSON
+          parameters:
+          - '1'
+          - ','
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.pxname=='{#PXNAME}' && @.svname=='{#SVNAME}')].scur.first()
+        tags:
+        - tag: component
+          value: proxy
+      - uuid: de8856ebbd5249a5be1b8da0020abe4d
+        name: 'Proxy {#NAME}: Sessions total'
+        type: DEPENDENT
+        key: haproxy.proxy.stot[{#NAME}]
+        value_type: UNSIGNED
+        master_item:
+          key: haproxy.stats.csv
+        preprocessing:
+        - type: CSV_TO_JSON
+          parameters:
+          - '1'
+          - ','
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.pxname=='{#PXNAME}' && @.svname=='{#SVNAME}')].stot.first()
+        tags:
+        - tag: component
+          value: proxy
+      - uuid: a96ab762dbb44cc6aa2abf13df21b4a9
+        name: 'Proxy {#NAME}: Session rate'
+        type: DEPENDENT
+        key: haproxy.proxy.rate[{#NAME}]
+        value_type: UNSIGNED
+        master_item:
+          key: haproxy.stats.csv
+        preprocessing:
+        - type: CSV_TO_JSON
+          parameters:
+          - '1'
+          - ','
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.pxname=='{#PXNAME}' && @.svname=='{#SVNAME}')].rate.first()
+        tags:
+        - tag: component
+          value: proxy
+      - uuid: fb772a74215a49048eaf91e02be4a5ac
+        name: 'Proxy {#NAME}: HTTP 5xx responses'
+        type: DEPENDENT
+        key: haproxy.proxy.5xx[{#NAME}]
+        value_type: UNSIGNED
+        master_item:
+          key: haproxy.stats.csv
+        preprocessing:
+        - type: CSV_TO_JSON
+          parameters:
+          - '1'
+          - ','
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.pxname=='{#PXNAME}' && @.svname=='{#SVNAME}')].hrsp_5xx.first()
+        tags:
+        - tag: component
+          value: proxy
+      - uuid: 394654656aca421fae1b7c97436c9bff
+        name: 'Proxy {#NAME}: Status'
+        type: DEPENDENT
+        key: haproxy.proxy.status[{#NAME}]
+        value_type: CHAR
+        master_item:
+          key: haproxy.stats.csv
+        preprocessing:
+        - type: CSV_TO_JSON
+          parameters:
+          - '1'
+          - ','
+        - type: JSONPATH
+          parameters:
+          - $.[?(@.pxname=='{#PXNAME}' && @.svname=='{#SVNAME}')].status.first()
+        tags:
+        - tag: component
+          value: proxy
+      trigger_prototypes:
+      - uuid: b27c66badcba4561a64e7bab4a22f5fd
+        expression: last(/HAProxy by agent/haproxy.proxy.status[{#NAME}])<>"UP" and last(/HAProxy by agent/haproxy.proxy.status[{#NAME}])<>"OPEN"
+        name: 'HAProxy: Proxy {#NAME} is not UP'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+      - uuid: 983516ad0d774da2b3181939cae0f55f
+        expression: change(/HAProxy by agent/haproxy.proxy.5xx[{#NAME}])>0
+        name: 'HAProxy: 5xx responses on {#NAME}'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: errors
+    triggers:
+    - uuid: 277a0115ecfd45b59e043644a141da69
+      expression: last(/HAProxy by agent/haproxy.info.uptime)<600
+      name: 'HAProxy: Service has been restarted'
+      priority: INFO
+      tags:
+      - tag: scope
+        value: availability
+    - uuid: 5c80c8e64c6e4c10a711c5a4a3b20ec4
+      expression: last(/HAProxy by agent/haproxy.info.currconns)>{$HAPROXY.CONNS.MAX}
+      name: 'HAProxy: Too many current connections'
+      priority: HIGH
+      tags:
+      - tag: scope
+        value: capacity
+    macros:
+    - macro: '{$HAPROXY.CONNS.MAX}'
+      value: '1000'
+      description: Warn above this many current connections.
