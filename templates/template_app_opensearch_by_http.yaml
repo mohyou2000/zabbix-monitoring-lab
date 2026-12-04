@@ -1,0 +1,203 @@
+zabbix_export:
+  version: '6.0'
+  date: '2026-12-04T09:30:00Z'
+  groups:
+  - uuid: ee3c7c0cfcfb4966b9d8310f7a8817bc
+    name: Templates/Applications
+  templates:
+  - uuid: 32e01a573e2b421cb5dff06a8877b5b7
+    template: OpenSearch by HTTP
+    name: OpenSearch by HTTP
+    description: "Monitors OpenSearch over its REST API with the HTTP agent.\n\nMetrics: cluster status, node/shard counts,\
+      \ unassigned shards; per-node\nJVM heap, RAM and CPU through LLD node discovery.\n\nSetup:\n1. Set {$OPENSEARCH.URL}\
+      \ on the host (default http://localhost:9200).\n2. If security is enabled, add an HTTP user with cluster:monitor rights\
+      \ and\n   configure basic auth on the raw items.\n3. Link this template.\n\nLab / learning project. Written by hand\
+      \ against the public OpenSearch REST\nAPI docs; inspired by the official Zabbix Elasticsearch template\n(zabbix/zabbix,\
+      \ templates/app/elasticsearch_http). Nothing copied."
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 45d57eed92f44c21a98a5aba925285a4
+      name: Get cluster health
+      type: HTTP_AGENT
+      key: opensearch.cluster.health.raw
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      url: '{$OPENSEARCH.URL}/_cluster/health'
+      description: Raw _cluster/health JSON.
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: ce4fe0bce9394e5fa6f05186cb5669e3
+      name: 'Cluster: Status'
+      type: DEPENDENT
+      key: opensearch.cluster.status
+      value_type: CHAR
+      master_item:
+        key: opensearch.cluster.health.raw
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.status
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: a23333cb950b41b9a1a7ee85edc35761
+      name: 'Cluster: Number of nodes'
+      type: DEPENDENT
+      key: opensearch.cluster.nodes
+      value_type: UNSIGNED
+      master_item:
+        key: opensearch.cluster.health.raw
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.number_of_nodes
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: 4023bf3b48b14fa1b188d60f2d2e3fa5
+      name: 'Cluster: Active shards percent'
+      type: DEPENDENT
+      key: opensearch.cluster.active_shards_percent
+      value_type: FLOAT
+      master_item:
+        key: opensearch.cluster.health.raw
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.active_shards_percent_as_number
+      tags:
+      - tag: component
+        value: cluster
+      units: '%'
+    - uuid: 7fb0d5643390413c8ece9526990c43f6
+      name: 'Cluster: Unassigned shards'
+      type: DEPENDENT
+      key: opensearch.cluster.unassigned_shards
+      value_type: UNSIGNED
+      master_item:
+        key: opensearch.cluster.health.raw
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.unassigned_shards
+      tags:
+      - tag: component
+        value: cluster
+    - uuid: fa7fb8eeae154bdd8ee21744f6e16ca8
+      name: Get nodes
+      type: HTTP_AGENT
+      key: opensearch.nodes.raw
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      url: '{$OPENSEARCH.URL}/_cat/nodes?format=json&h=name,node.role,heap.percent,ram.percent,cpu'
+      description: Raw _cat/nodes JSON (name, role, heap/ram/cpu).
+      tags:
+      - tag: component
+        value: nodes
+    discovery_rules:
+    - uuid: fd309d02a05e47eeb9319ca4d20f8b3c
+      name: Node discovery
+      type: DEPENDENT
+      key: opensearch.nodes.discovery
+      delay: 1h
+      master_item:
+        key: opensearch.nodes.raw
+      description: Discovers OpenSearch nodes from _cat/nodes.
+      lld_macro_paths:
+      - lld_macro: '{#NODE}'
+        path: $.name
+      - lld_macro: '{#NODE.ROLE}'
+        path: $['node.role']
+      item_prototypes:
+      - uuid: 1bc9477a61594011afd5aee012c19349
+        name: 'Node {#NODE}: JVM heap used'
+        type: DEPENDENT
+        key: opensearch.node.heap_percent[{#NODE}]
+        value_type: UNSIGNED
+        master_item:
+          key: opensearch.nodes.raw
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $[?(@.name=='{#NODE}')]['heap.percent'].first()
+        tags:
+        - tag: component
+          value: nodes
+        - tag: node
+          value: '{#NODE}'
+        units: '%'
+      - uuid: 7f14d397f4094087bf268b688ad22532
+        name: 'Node {#NODE}: RAM used'
+        type: DEPENDENT
+        key: opensearch.node.ram_percent[{#NODE}]
+        value_type: UNSIGNED
+        master_item:
+          key: opensearch.nodes.raw
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $[?(@.name=='{#NODE}')]['ram.percent'].first()
+        tags:
+        - tag: component
+          value: nodes
+        - tag: node
+          value: '{#NODE}'
+        units: '%'
+      - uuid: b146120881f74b2e9ad9a83becb637bd
+        name: 'Node {#NODE}: CPU usage'
+        type: DEPENDENT
+        key: opensearch.node.cpu[{#NODE}]
+        value_type: UNSIGNED
+        master_item:
+          key: opensearch.nodes.raw
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $[?(@.name=='{#NODE}')]['cpu'].first()
+        tags:
+        - tag: component
+          value: nodes
+        - tag: node
+          value: '{#NODE}'
+        units: '%'
+      trigger_prototypes:
+      - uuid: d60969e65bd44388bafb3d40c3acca38
+        expression: last(/OpenSearch by HTTP/opensearch.node.heap_percent[{#NODE}])>{$OPENSEARCH.HEAP.MAX}
+        name: 'OpenSearch: Node {#NODE} JVM heap above {$OPENSEARCH.HEAP.MAX}%'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: capacity
+    triggers:
+    - uuid: 7a03df9d36234feaaa3189621012fe46
+      expression: last(/OpenSearch by HTTP/opensearch.cluster.status)="red"
+      name: 'OpenSearch: Cluster status is red'
+      priority: HIGH
+      tags:
+      - tag: scope
+        value: availability
+    - uuid: 4879eb54adc04105a991e6f6c407337a
+      expression: last(/OpenSearch by HTTP/opensearch.cluster.status)="yellow"
+      name: 'OpenSearch: Cluster status is yellow'
+      priority: WARNING
+      tags:
+      - tag: scope
+        value: availability
+    - uuid: ef1e3860cc8d4fd493fa194d9fc321a5
+      expression: last(/OpenSearch by HTTP/opensearch.cluster.unassigned_shards)>0
+      name: 'OpenSearch: Unassigned shards present'
+      priority: WARNING
+      tags:
+      - tag: scope
+        value: capacity
+    macros:
+    - macro: '{$OPENSEARCH.URL}'
+      value: http://localhost:9200
+      description: OpenSearch base URL.
+    - macro: '{$OPENSEARCH.HEAP.MAX}'
+      value: '90'
+      description: Warn above this JVM heap percentage.

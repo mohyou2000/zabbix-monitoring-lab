@@ -28,4 +28,6 @@ python3 scripts/add_host.py lab-linux-01 172.20.0.10 "Linux servers" "Linux by Z
 ## Zabbix templates
 `templates/template_app_haproxy_by_agent.yaml`: original template that monitors HAProxy through the agent and `scripts/haproxy_stats.py` (stats socket, no HTTP page needed): process metrics, LLD discovery of frontends/backends/servers, per-proxy items and down/5xx triggers. Written by hand, inspired by the official Zabbix HAProxy template (zabbix/zabbix, templates/app/haproxy_http) which uses the HTTP stats page instead. No code copied.
 
+`templates/template_app_fluentd_by_http.yaml`: monitors Fluentd via its monitor_agent HTTP API. LLD discovers output plugins; per-plugin retry count, buffer queue length and queued size with retry/buffer triggers. `templates/template_app_opensearch_by_http.yaml`: monitors OpenSearch over the REST API: cluster status/shards, LLD node discovery with per-node JVM heap, RAM, CPU and heap/red/yellow triggers. Both written by hand against the public API docs; inspired by zabbix/community-templates and the official elasticsearch_http template, nothing copied.
+
 `python3 scripts/validate_templates.py templates/*.yaml` checks template structure (UUIDs, key references, master items, trigger expressions) before importing. Tested here against saved HAProxy output in `tests/fixtures/`; not yet imported into a live Zabbix server.

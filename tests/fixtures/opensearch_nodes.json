@@ -1,0 +1,16 @@
+[
+  {
+    "name": "os-node-1",
+    "node.role": "dimr",
+    "heap.percent": "58",
+    "ram.percent": "91",
+    "cpu": "12"
+  },
+  {
+    "name": "os-node-2",
+    "node.role": "dimr",
+    "heap.percent": "64",
+    "ram.percent": "88",
+    "cpu": "9"
+  }
+]

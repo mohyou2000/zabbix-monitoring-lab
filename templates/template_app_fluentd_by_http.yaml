@@ -1,0 +1,143 @@
+zabbix_export:
+  version: '6.0'
+  date: '2026-12-04T09:30:00Z'
+  groups:
+  - uuid: c4442d8dd6ce4882acd39bd942453693
+    name: Templates/Applications
+  templates:
+  - uuid: c5eb07c3f8bf4d4f87f24b140d62f565
+    template: Fluentd by HTTP
+    name: Fluentd by HTTP
+    description: 'Monitors Fluentd through its monitor_agent HTTP API (in_agent monitor_agent on port 24220).
+
+
+      Setup:
+
+      1. Enable monitor_agent: <source> @type monitor_agent bind 0.0.0.0 port 24220 </source>
+
+      2. Set {$FLUENTD.URL} on the host (default http://localhost:24220).
+
+      3. Link this template.
+
+
+      Lab / learning project. Written by hand; the metrics follow the public
+
+      monitor_agent API documented at docs.fluentd.org. Community Zabbix
+
+      templates (zabbix/community-templates) inspired the discovery style; nothing copied.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 04916dd8c4594ef9a1efae7afd7d69b7
+      name: Get plugins
+      type: HTTP_AGENT
+      key: fluentd.plugins.raw
+      history: '0'
+      trends: '0'
+      value_type: TEXT
+      url: '{$FLUENTD.URL}/api/plugins.json'
+      description: Raw monitor_agent output (all plugins).
+      tags:
+      - tag: component
+        value: fluentd
+    discovery_rules:
+    - uuid: 2e662e5bf0604967b6d645c59e410e2c
+      name: Output plugin discovery
+      type: DEPENDENT
+      key: fluentd.plugins.discovery
+      delay: 1h
+      master_item:
+        key: fluentd.plugins.raw
+      description: Discovers Fluentd output plugins from monitor_agent.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.plugins[*]
+      filter:
+        evaltype: AND
+        conditions:
+        - macro: '{#PLUGIN_CATEGORY}'
+          value: output
+          formulaid: A
+      lld_macro_paths:
+      - lld_macro: '{#PLUGIN_ID}'
+        path: $.plugin_id
+      - lld_macro: '{#PLUGIN_TYPE}'
+        path: $.type
+      - lld_macro: '{#PLUGIN_CATEGORY}'
+        path: $.plugin_category
+      item_prototypes:
+      - uuid: 64782acceb994261971f3e42b73ec690
+        name: 'Plugin {#PLUGIN_ID}: Retry count'
+        type: DEPENDENT
+        key: fluentd.plugin.retry_count[{#PLUGIN_ID}]
+        value_type: UNSIGNED
+        master_item:
+          key: fluentd.plugins.raw
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.plugins[?(@.plugin_id=='{#PLUGIN_ID}')].retry_count.first()
+        tags:
+        - tag: component
+          value: buffer
+        - tag: plugin
+          value: '{#PLUGIN_ID}'
+      - uuid: b4355b0c61d545958377bf88ab19f2db
+        name: 'Plugin {#PLUGIN_ID}: Buffer queue length'
+        type: DEPENDENT
+        key: fluentd.plugin.buffer_queue[{#PLUGIN_ID}]
+        value_type: UNSIGNED
+        master_item:
+          key: fluentd.plugins.raw
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.plugins[?(@.plugin_id=='{#PLUGIN_ID}')].buffer_queue_length.first()
+        tags:
+        - tag: component
+          value: buffer
+        - tag: plugin
+          value: '{#PLUGIN_ID}'
+      - uuid: 883b666f2e9b4e4eac478a4ecbf53910
+        name: 'Plugin {#PLUGIN_ID}: Buffer total queued size'
+        type: DEPENDENT
+        key: fluentd.plugin.buffer_size[{#PLUGIN_ID}]
+        value_type: UNSIGNED
+        master_item:
+          key: fluentd.plugins.raw
+        preprocessing:
+        - type: JSONPATH
+          parameters:
+          - $.plugins[?(@.plugin_id=='{#PLUGIN_ID}')].buffer_total_queued_size.first()
+        tags:
+        - tag: component
+          value: buffer
+        - tag: plugin
+          value: '{#PLUGIN_ID}'
+      trigger_prototypes:
+      - uuid: 85a7b3d77a164522b3e5820a0e74b5f4
+        expression: last(/Fluentd by HTTP/fluentd.plugin.retry_count[{#PLUGIN_ID}])>{$FLUENTD.RETRY.MAX}
+        name: 'Fluentd: Plugin {#PLUGIN_ID} is retrying'
+        priority: WARNING
+        tags:
+        - tag: scope
+          value: errors
+      - uuid: 568a0c796d1047c7aec237684c21b9bc
+        expression: last(/Fluentd by HTTP/fluentd.plugin.buffer_queue[{#PLUGIN_ID}])>{$FLUENTD.BUFFER.QUEUE.MAX}
+        name: 'Fluentd: Plugin {#PLUGIN_ID} buffer queue is growing'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: capacity
+    triggers: []
+    macros:
+    - macro: '{$FLUENTD.URL}'
+      value: http://localhost:24220
+      description: monitor_agent base URL.
+    - macro: '{$FLUENTD.RETRY.MAX}'
+      value: '0'
+      description: Warn when a plugin retry count exceeds this.
+    - macro: '{$FLUENTD.BUFFER.QUEUE.MAX}'
+      value: '8'
+      description: Alert when a plugin buffer queue exceeds this many chunks.

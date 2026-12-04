@@ -1,0 +1,32 @@
+{
+  "plugins": [
+    {
+      "plugin_id": "object:3f8a1c",
+      "plugin_category": "input",
+      "type": "tail",
+      "config": {
+        "@type": "tail"
+      },
+      "output_queue": false,
+      "retry_count": null
+    },
+    {
+      "plugin_id": "out_opensearch",
+      "plugin_category": "output",
+      "type": "opensearch",
+      "retry_count": 2,
+      "buffer_queue_length": 3,
+      "buffer_total_queued_size": 1258291,
+      "emit_count": 15234
+    },
+    {
+      "plugin_id": "out_backup",
+      "plugin_category": "output",
+      "type": "s3",
+      "retry_count": 0,
+      "buffer_queue_length": 0,
+      "buffer_total_queued_size": 0,
+      "emit_count": 8400
+    }
+  ]
+}
