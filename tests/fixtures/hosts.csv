@@ -1,0 +1,4 @@
+host,groups,templates,ip
+lab-linux-01,Linux servers,Linux by Zabbix agent,10.0.0.11
+lab-linux-02,Linux servers,Linux by Zabbix agent,10.0.0.12
+lab-proxy-01,Lab,Linux by Zabbix agent,10.0.0.13
