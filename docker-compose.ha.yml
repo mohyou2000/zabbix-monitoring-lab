@@ -50,9 +50,8 @@ services:
     env_file: .env.ha
     environment:
       DB_SERVER_HOST: db
-      # The frontend discovers the active server node through the database
-      # (zabbix.ha_node table), so both node names are listed here.
-      ZBX_SERVER_HOST: server-node1,server-node2
+      # 7.0 web entrypoint ignores ZBX_SERVER_HOST: the frontend discovers
+      # the active HA node through the database (ha_node table). Leave it unset.
       ZBX_SERVER_NAME: Lab HA
       PHP_TZ: Africa/Casablanca
     depends_on: [server-node1, server-node2]
@@ -62,9 +61,13 @@ services:
     image: zabbix/zabbix-agent2:alpine-7.0-latest
     environment:
       ZBX_HOSTNAME: lab-agent-ha
-      ZBX_SERVER_HOST: server-node1,server-node2
-      # Active checks go to both nodes so monitoring survives a failover.
-      ZBX_SERVER_ACTIVE: server-node1,server-node2
+      # 7.0 agent2 entrypoint (templates/entrypoints/agent2.sh in zabbix-docker):
+      # ZBX_SERVER_HOST stays blank, ZBX_PASSIVESERVERS is the comma-separated
+      # passive allowlist, ZBX_ACTIVESERVERS is the HA node pair, semicolon-
+      # separated as Zabbix HA docs require for ServerActive.
+      ZBX_SERVER_HOST: ""
+      ZBX_PASSIVESERVERS: server-node1,server-node2
+      ZBX_ACTIVESERVERS: server-node1;server-node2
     depends_on: [server-node1, server-node2]
 
 volumes:

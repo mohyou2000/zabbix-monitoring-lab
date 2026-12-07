@@ -15,7 +15,8 @@ services:
     env_file: .env
     environment:
       DB_SERVER_HOST: db
-      ZBX_SERVER_HOST: server
+      # ZBX_SERVER_HOST is intentionally unset: the 7.0 web entrypoint ignores
+      # it, the frontend discovers the server through the database.
       PHP_TZ: Africa/Casablanca
     depends_on: [server]
     ports: ["8080:8080"]

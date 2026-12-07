@@ -71,6 +71,29 @@ def validate(compose_path, env_path):
     for var in sorted(VAR_RE.findall(raw)):
         check("{}: ${{{}}} documented in {}".format(compose_path, var, env_path), var in env_vars)
 
+    # Zabbix 7.0 image conventions, regression checks for past mistakes:
+    # verified against zabbix-docker branch 7.0, templates/entrypoints/.
+    for name, svc in services.items():
+        image = str(svc.get("image", ""))
+        env = svc.get("environment", []) or []
+        if isinstance(env, list):
+            env = dict(e.split("=", 1) if "=" in e else (e, "") for e in env)
+        if "zabbix-web" in image:
+            check("{}: web '{}' leaves ZBX_SERVER_HOST unset "
+                  "(7.0 frontend autodiscovers the active HA node from the DB)"
+                  .format(compose_path, name),
+                  "ZBX_SERVER_HOST" not in env)
+        if "zabbix-agent2" in image:
+            check("{}: agent2 '{}' does not use ZBX_SERVER_ACTIVE "
+                  "(ignored by the 7.0 entrypoint, use ZBX_ACTIVESERVERS)"
+                  .format(compose_path, name),
+                  "ZBX_SERVER_ACTIVE" not in env)
+            active = str(env.get("ZBX_ACTIVESERVERS", ""))
+            if active:
+                check("{}: agent2 '{}' ZBX_ACTIVESERVERS is semicolon-separated "
+                      "(HA pair syntax for ServerActive)".format(compose_path, name),
+                      "," not in active)
+
 
 def main():
     if len(sys.argv) < 2:

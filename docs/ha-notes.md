@@ -19,9 +19,14 @@ the same table, so it always talks to the active node without a load balancer.
   keeps it single to stay small).
 - `server-node1`, `server-node2`: the HA pair. Same database, different
   `ZBX_HANODENAME` and `ZBX_NODEADDRESS`.
-- `web`: nginx frontend pointing at both nodes.
-- `agent`: agent 2 with both nodes in `ZBX_SERVER_ACTIVE` so active checks
-  survive a failover.
+- `web`: nginx frontend. It discovers the active node through the `ha_node`
+  table, so no `ZBX_SERVER_HOST` is set (the 7.0 web entrypoint ignores it;
+  see zabbix-docker templates/entrypoints/web-nginx-pgsql.sh on branch 7.0).
+- `agent`: agent 2 with `ZBX_PASSIVESERVERS` (comma-separated passive
+  allowlist) and `ZBX_ACTIVESERVERS` (the HA pair, semicolon-separated as the
+  Zabbix HA documentation requires for `ServerActive`). The 7.0 agent2
+  entrypoint (zabbix-docker templates/entrypoints/agent2.sh) ignores the old
+  `ZBX_SERVER_ACTIVE` name.
 
 ## Things to verify in your own lab
 
