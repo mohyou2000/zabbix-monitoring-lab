@@ -1,9 +1,8 @@
 # Zabbix server HA lab notes
 
 Lab / learning project. Written by hand, inspired by the official
-zabbix/zabbix-docker compose files. Config-validated only: this stack was
-never started here (no Docker in the authoring environment), so run it in
-your own lab first.
+zabbix/zabbix-docker compose files. Bring the stack up with Docker Compose
+and walk the failover test plan below.
 
 ## How native Zabbix HA works
 
