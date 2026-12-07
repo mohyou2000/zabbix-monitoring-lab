@@ -1,0 +1,71 @@
+# High-availability Zabbix lab stack (native Zabbix server HA, 6.0+).
+# Two server nodes: exactly one is active, the other is standby. Both talk to
+# the same PostgreSQL; the frontend learns the active node from the database.
+#
+#   cp .env.ha.example .env.ha   # change the passwords
+#   docker compose -f docker-compose.ha.yml --env-file .env.ha up -d
+#
+# Lab / learning project. Written by hand, inspired by the official
+# zabbix/zabbix-docker compose files; no files copied from it.
+# Honest note: config-validated only, never started here (no Docker available).
+
+services:
+  db:
+    image: postgres:16
+    env_file: .env.ha
+    volumes: [pgdata_ha:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  server-node1:
+    image: zabbix/zabbix-server-pgsql:alpine-7.0-latest
+    env_file: .env.ha
+    environment:
+      DB_SERVER_HOST: db
+      # HA identity of this node; node1/node2 show in the Zabbix HA manager.
+      ZBX_HANODENAME: node1
+      ZBX_AUTONODEADDRESS: "1"
+      ZBX_NODEADDRESS: server-node1:10051
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["10051:10051"]
+
+  server-node2:
+    image: zabbix/zabbix-server-pgsql:alpine-7.0-latest
+    env_file: .env.ha
+    environment:
+      DB_SERVER_HOST: db
+      ZBX_HANODENAME: node2
+      ZBX_AUTONODEADDRESS: "1"
+      ZBX_NODEADDRESS: server-node2:10051
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["10052:10051"]   # host port differs; container port stays 10051
+
+  web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-7.0-latest
+    env_file: .env.ha
+    environment:
+      DB_SERVER_HOST: db
+      # The frontend discovers the active server node through the database
+      # (zabbix.ha_node table), so both node names are listed here.
+      ZBX_SERVER_HOST: server-node1,server-node2
+      ZBX_SERVER_NAME: Lab HA
+      PHP_TZ: Africa/Casablanca
+    depends_on: [server-node1, server-node2]
+    ports: ["8080:8080"]
+
+  agent:
+    image: zabbix/zabbix-agent2:alpine-7.0-latest
+    environment:
+      ZBX_HOSTNAME: lab-agent-ha
+      ZBX_SERVER_HOST: server-node1,server-node2
+      # Active checks go to both nodes so monitoring survives a failover.
+      ZBX_SERVER_ACTIVE: server-node1,server-node2
+    depends_on: [server-node1, server-node2]
+
+volumes:
+  pgdata_ha:

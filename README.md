@@ -34,3 +34,7 @@ python3 scripts/add_host.py lab-linux-01 172.20.0.10 "Linux servers" "Linux by Z
 
 ## API toolkit
 `scripts/zabbix_toolkit.py` automates day-to-day API work: bulk host registration from a CSV inventory (`import-hosts`), maintenance windows (`maintenance`), and a Markdown report of active problems (`problem-report`). Written by hand, inspired by the official zabbix/python-zabbix-utils library. Tested offline against `tests/mock_zabbix.py`, a mock JSON-RPC server that records every call (`python3 tests/test_toolkit.py`, 17 checks). Not yet run against a live Zabbix server.
+
+## High-availability stack
+`docker-compose.ha.yml` runs native Zabbix server HA (6.0+): two server nodes against one PostgreSQL (one active, one standby), the frontend learns the active node from the database, and the agent reports to both nodes so monitoring survives a failover. `docs/ha-notes.md` explains the design and gives a failover test plan. Written by hand, inspired by the official zabbix/zabbix-docker compose files. `python3 scripts/validate_compose.py docker-compose.yml:.env.example docker-compose.ha.yml:.env.ha.example` checks both stacks without Docker (25 checks). Not started here, no Docker in this environment; verify in your own lab with the steps in docs/ha-notes.md.
+
