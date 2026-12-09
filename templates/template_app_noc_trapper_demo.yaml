@@ -1,0 +1,181 @@
+zabbix_export:
+  version: '6.0'
+  date: '2026-12-09T09:00:00Z'
+  groups:
+  - uuid: c252b3e8de9d467db164f71661564510
+    name: Templates/Applications
+  templates:
+  - uuid: ec0b3541b0b84d6598f0928bc45828ea
+    template: NOC trapper demo
+    name: NOC trapper demo
+    description: 'Trapper items for hosts where the Zabbix agent cannot be installed. A cron
+      job collects the values and pushes them with scripts/zabbix_sender.py, so the host
+      needs nothing but python3 and a route to the server on port 10051.
+
+
+      Setup:
+
+      1. Copy scripts/noc_checks.py and scripts/zabbix_sender.py to the host.
+
+      2. Link this template to the host, under the same host name the sender uses.
+
+      3. Push on a schedule, for example from cron every five minutes:
+
+      python3 /opt/noc/noc_checks.py trapper --host web01 > /tmp/noc.values
+
+      python3 /opt/noc/zabbix_sender.py --server 10.0.0.10 --input /tmp/noc.values
+
+
+      Trapper items only change when a value arrives, so a push setup needs the
+
+      heartbeat item and its nodata trigger to notice a sender that stopped.
+
+
+      Lab / learning project. Written by hand, inspired by the trapper items and
+
+      zabbix_sender examples in the Zabbix documentation. No text was copied from them.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 01004cd939724f4c88f2083df451a3e0
+      name: Heartbeat
+      type: TRAP
+      key: noc.push.heartbeat
+      history: 7d
+      value_type: UNSIGNED
+      description: 1 every time the push job runs. A nodata trigger on this item is how a push setup notices the sender stopped.
+      tags:
+      - tag: component
+        value: host
+    - uuid: 7a6c5835dd36456d99a959134b0ba56c
+      name: Load per core
+      type: TRAP
+      key: noc.push.load.per.core
+      history: 7d
+      value_type: FLOAT
+      description: Load average over 1 minute divided by the number of CPUs.
+      tags:
+      - tag: component
+        value: host
+    - uuid: ab1f2abcefe14055b0f906b90d12f16c
+      name: Zombie processes
+      type: TRAP
+      key: noc.push.process.zombies
+      history: 7d
+      value_type: UNSIGNED
+      description: Processes in state Z.
+      tags:
+      - tag: component
+        value: host
+    - uuid: 9821a5083fba4fada03d93f0e89eb458
+      name: Conntrack table usage
+      type: TRAP
+      key: noc.push.conntrack.used.pct
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      description: Entries in the conntrack table as a percentage of the maximum.
+      tags:
+      - tag: component
+        value: host
+    - uuid: 6e740fba2b9b4e6d832f18b6b56ef1d9
+      name: Open file handles
+      type: TRAP
+      key: noc.push.files.used.pct
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      description: Allocated file handles as a percentage of the maximum.
+      tags:
+      - tag: component
+        value: host
+    - uuid: ed8afec56924430586ee69fa832ddd59
+      name: Sockets ESTABLISHED
+      type: TRAP
+      key: noc.push.tcp.established
+      history: 7d
+      value_type: UNSIGNED
+      description: TCP sockets in state ESTABLISHED.
+      tags:
+      - tag: component
+        value: host
+    - uuid: 46b46bd3f76d464b9dfec2d1e56eaafa
+      name: Sockets TIME_WAIT
+      type: TRAP
+      key: noc.push.tcp.time_wait
+      history: 7d
+      value_type: UNSIGNED
+      description: TCP sockets in state TIME_WAIT.
+      tags:
+      - tag: component
+        value: host
+    - uuid: a2cfb9d038eb4440999a976ddb209761
+      name: Sockets CLOSE_WAIT
+      type: TRAP
+      key: noc.push.tcp.close_wait
+      history: 7d
+      value_type: UNSIGNED
+      description: TCP sockets in state CLOSE_WAIT.
+      tags:
+      - tag: component
+        value: host
+    - uuid: d2d6d8723b194fa29a77d2c89476b198
+      name: Sockets LISTEN
+      type: TRAP
+      key: noc.push.tcp.listen
+      history: 7d
+      value_type: UNSIGNED
+      description: TCP sockets in state LISTEN.
+      tags:
+      - tag: component
+        value: host
+    - uuid: 97ca9dc9427e4006b2bbf04c623a6d38
+      name: Sockets SYN_SENT
+      type: TRAP
+      key: noc.push.tcp.syn_sent
+      history: 7d
+      value_type: UNSIGNED
+      description: TCP sockets in state SYN_SENT.
+      tags:
+      - tag: component
+        value: host
+    - uuid: 211158cc07714194aa2fef7103a0a1ce
+      name: Sockets other states
+      type: TRAP
+      key: noc.push.tcp.other
+      history: 7d
+      value_type: UNSIGNED
+      description: TCP sockets in any state not listed above.
+      tags:
+      - tag: component
+        value: host
+    triggers:
+    - uuid: d58d0cc9774743b9a19e51a84950646b
+      expression: nodata(/NOC trapper demo/noc.push.heartbeat,15m)=1
+      name: 'NOC: No push from the sender for 15 minutes'
+      priority: HIGH
+      description: No heartbeat arrived, so every other pushed value on this host is stale too.
+      tags:
+      - tag: scope
+        value: availability
+    - uuid: f9ba4e1f5ccb49b6a4cd213df717407e
+      expression: last(/NOC trapper demo/noc.push.load.per.core)>{$NOC.PUSH.LOAD.MAX}
+      name: 'NOC: Pushed load per core above {$NOC.PUSH.LOAD.MAX}'
+      priority: AVERAGE
+      tags:
+      - tag: scope
+        value: performance
+    - uuid: 2d3c3342a7e640d89904531ca1194420
+      expression: last(/NOC trapper demo/noc.push.tcp.time_wait)>{$NOC.PUSH.TIME_WAIT.MAX}
+      name: 'NOC: Pushed TIME_WAIT sockets above {$NOC.PUSH.TIME_WAIT.MAX}'
+      priority: WARNING
+      tags:
+      - tag: scope
+        value: capacity
+    macros:
+    - macro: '{$NOC.PUSH.LOAD.MAX}'
+      value: '2'
+      description: Warn when the pushed load average per CPU is above this.
+    - macro: '{$NOC.PUSH.TIME_WAIT.MAX}'
+      value: '5000'
+      description: Warn when the pushed TIME_WAIT count is above this.

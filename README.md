@@ -17,6 +17,7 @@ Web UI: http://localhost:8080 (default login Admin / zabbix, change it right awa
 - Alert severity and trigger tuning to cut noise
 - Automating host registration with the API (`scripts/add_host.py`)
 - Quick API health check (`scripts/health_check.py`): version, host count, active problems by severity
+- UserParameters and trapper items: pulling values from the host versus pushing them from a cron job
 
 ## Add a host with the API
 ```bash
@@ -30,10 +31,21 @@ python3 scripts/add_host.py lab-linux-01 172.20.0.10 "Linux servers" "Linux by Z
 
 `templates/template_app_fluentd_by_http.yaml`: monitors Fluentd via its monitor_agent HTTP API. LLD discovers output plugins; per-plugin retry count, buffer queue length and queued size with retry/buffer triggers. `templates/template_app_opensearch_by_http.yaml`: monitors OpenSearch over the REST API: cluster status/shards, LLD node discovery with per-node JVM heap, RAM, CPU and heap/red/yellow triggers. Both written by hand against the public API docs; inspired by zabbix/community-templates and the official elasticsearch_http template, nothing copied.
 
+`templates/template_app_noc_checks_by_agent.yaml` and `templates/template_app_noc_trapper_demo.yaml` come with the userparameter checks described below.
+
 `python3 scripts/validate_templates.py templates/*.yaml` checks template structure (UUIDs, key references, master items, trigger expressions) before importing. Tested here against saved HAProxy output in `tests/fixtures/`; not yet imported into a live Zabbix server.
 
 ## API toolkit
 `scripts/zabbix_toolkit.py` automates day-to-day API work: bulk host registration from a CSV inventory (`import-hosts`), maintenance windows (`maintenance`), and a Markdown report of active problems (`problem-report`). Written by hand, inspired by the official zabbix/python-zabbix-utils library. Tested offline against `tests/mock_zabbix.py`, a mock JSON-RPC server that records every call (`python3 tests/test_toolkit.py`, 17 checks); point it at a real server with `--url`.
+
+## Userparameters and trapper pushes
+`scripts/noc_checks.py` collects what a NOC watches on a Linux host straight from /proc: load per core, zombie processes, conntrack table usage, open file handles, TCP sockets per state (with LLD discovery), inode usage and the age of a log file. `scripts/noc_checks.conf` holds the UserParameter lines. A check that cannot read its source exits non-zero, so the item goes unsupported instead of reporting a quiet zero.
+
+`templates/template_app_noc_checks_by_agent.yaml` is the agent side: passive items, a discovery rule with one item prototype per socket state, and triggers for zombies, a filling conntrack table, the file handle limit, load, inodes and a log that went quiet. Every threshold is a macro.
+
+For hosts where the agent cannot be installed, `scripts/zabbix_sender.py` pushes the same numbers to trapper items. It speaks the sender protocol (ZBXD header, little-endian length, JSON body) in pure Python, so the host needs only python3, and it reads the same `host key value` input file as the bundled `zabbix_sender`, in batches of `--chunk` values over one connection each. `templates/template_app_noc_trapper_demo.yaml` is the trapper side, with a heartbeat item and a nodata trigger: a trapper item only changes when a value arrives, so that trigger is how a push setup notices a sender that stopped.
+
+Both halves run without a server. `python3 tests/test_noc_checks.py` drives the collector against the saved /proc tree in `tests/fixtures/proc_root` (35 checks, including the userparameter keys, the template items and the pushed keys staying in step). `python3 tests/test_sender.py` drives the sender against `tests/mock_trapper.py`, a mock trapper that reads the frame and records every value (32 checks: batching, the input file layout, a rejected value, a closed port, a response that is not a sender frame).
 
 ## High-availability stack
 `docker-compose.ha.yml` runs native Zabbix server HA (6.0+): two server nodes against one PostgreSQL (one active, one standby), the frontend learns the active node from the database, and the agent reports to both nodes so monitoring survives a failover. `docs/ha-notes.md` explains the design and gives a failover test plan. Written by hand, inspired by the official zabbix/zabbix-docker compose files. `python3 scripts/validate_compose.py docker-compose.yml:.env.example docker-compose.ha.yml:.env.ha.example` checks both stacks (30 checks, no Docker needed); docs/ha-notes.md has the startup and failover test steps.

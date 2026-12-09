@@ -1,0 +1,204 @@
+zabbix_export:
+  version: '6.0'
+  date: '2026-12-09T09:00:00Z'
+  groups:
+  - uuid: 19705815eef74e6882cad70bac16085c
+    name: Templates/Applications
+  templates:
+  - uuid: 531c994032154052a2665c2e5d8a9546
+    template: NOC checks by agent
+    name: NOC checks by agent
+    description: 'Checks a NOC watches on a Linux host, collected by the agent
+      through scripts/noc_checks.py in this repo.
+
+
+      Setup:
+
+      1. Copy scripts/noc_checks.py to /etc/zabbix/scripts/noc_checks.py (mode 0755).
+
+      2. Copy scripts/noc_checks.conf to /etc/zabbix/zabbix_agent2.d/ (agent 1 uses
+
+      /etc/zabbix/zabbix_agentd.d/) and restart the agent.
+
+      3. Link this template to the host.
+
+
+      Covers load per core, zombie processes, conntrack table usage, open file
+
+      handles, log freshness, and TCP sockets per state through low level discovery.
+
+
+      Lab / learning project. Written by hand, inspired by the Linux OS templates in
+
+      zabbix/zabbix (templates/os/linux) and the userparameter collections in
+
+      zabbix/community-templates. No code or text was copied from them.'
+    groups:
+    - name: Templates/Applications
+    items:
+    - uuid: 478bdedd53084b1fab7c846a2a587436
+      name: Load per core
+      type: ZABBIX_PASSIVE
+      key: noc.load.per.core
+      history: 7d
+      value_type: FLOAT
+      description: Load average over 1 minute divided by the number of CPUs, from /proc/loadavg.
+      tags:
+      - tag: component
+        value: host
+    - uuid: 45a3be08060a432fb40b226b5f877c46
+      name: Zombie processes
+      type: ZABBIX_PASSIVE
+      key: noc.process.zombies
+      history: 7d
+      value_type: UNSIGNED
+      description: Processes in state Z, counted across /proc/<pid>/stat.
+      tags:
+      - tag: component
+        value: host
+    - uuid: 094b8bbd5c7141f6b621121d7ded080d
+      name: Conntrack table usage
+      type: ZABBIX_PASSIVE
+      key: noc.conntrack.used.pct
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      description: Entries in the conntrack table as a percentage of nf_conntrack_max.
+      tags:
+      - tag: component
+        value: host
+    - uuid: 9ce716f7f6794ac7895ddda1e3947ae5
+      name: Open file handles
+      type: ZABBIX_PASSIVE
+      key: noc.files.used.pct
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      description: Allocated file handles as a percentage of the maximum in /proc/sys/fs/file-nr.
+      tags:
+      - tag: component
+        value: host
+    - uuid: f6b54e590ed140a8a61262a6a7ca1fe2
+      name: Log age
+      type: ZABBIX_PASSIVE
+      key: noc.log.age[{$NOC.LOG.PATH}]
+      history: 7d
+      value_type: UNSIGNED
+      units: 's'
+      description: Seconds since the log file was last written, for spotting a collector that stopped logging.
+      tags:
+      - tag: component
+        value: host
+    - uuid: dcb6a3a8dd684706a14d51c04eba63ed
+      name: Inode usage
+      key: noc.inode.used.pct[{$NOC.INODE.PATH}]
+      type: ZABBIX_PASSIVE
+      history: 7d
+      value_type: FLOAT
+      units: '%'
+      description: Inodes used on the filesystem holding the path, as a percentage.
+      tags:
+      - tag: component
+        value: host
+    discovery_rules:
+    - uuid: e060c532a800410ba98145641fb075b0
+      name: TCP socket states
+      type: ZABBIX_PASSIVE
+      key: noc.tcp.discovery
+      delay: 1m
+      description: Socket states present in /proc/net/tcp and tcp6, as LLD JSON.
+      item_prototypes:
+      - uuid: 10511d3ce5b7454995ec7fbd21cc5e5e
+        name: 'Sockets in state {#TCP_STATE}'
+        type: ZABBIX_PASSIVE
+        key: 'noc.tcp.state[{#TCP_STATE}]'
+        history: 7d
+        value_type: UNSIGNED
+        description: Socket count for this state, from /proc/net/tcp.
+        tags:
+        - tag: component
+          value: network
+      trigger_prototypes:
+      - uuid: 5c7398ffa686435d9320e9a937cbb933
+        expression: last(/NOC checks by agent/noc.tcp.state[{#TCP_STATE}])>{$NOC.TCP.STATE.MAX}
+        name: 'NOC: {#TCP_STATE} sockets above {$NOC.TCP.STATE.MAX}'
+        priority: WARNING
+        description: A socket count this high is worth a look, whether it is a connection leak, TIME_WAIT
+          build up, or a port scan.
+        tags:
+        - tag: scope
+          value: capacity
+    triggers:
+    - uuid: add90790b1884a1b969d722d959cabf7
+      expression: last(/NOC checks by agent/noc.process.zombies)>0
+      name: 'NOC: Zombie processes on the host'
+      priority: WARNING
+      description: A process exited and its parent has not reaped it.
+      tags:
+      - tag: scope
+        value: availability
+    - uuid: edb8e940563d45d8a2350a2d992d7b7f
+      expression: last(/NOC checks by agent/noc.conntrack.used.pct)>{$NOC.CONNTRACK.MAX}
+      name: 'NOC: Conntrack table above {$NOC.CONNTRACK.MAX}%'
+      priority: HIGH
+      description: A full conntrack table drops new connections for every service on the host.
+      tags:
+      - tag: scope
+        value: capacity
+    - uuid: b7277f3bd5ae453192c98670b1f1c9e6
+      expression: last(/NOC checks by agent/noc.files.used.pct)>{$NOC.FILES.MAX}
+      name: 'NOC: Open file handles above {$NOC.FILES.MAX}%'
+      priority: HIGH
+      description: Near the system wide file handle limit, services start failing to open files.
+      tags:
+      - tag: scope
+        value: capacity
+    - uuid: 76f4a19b2cf2472cab33bbacafe8fd23
+      expression: last(/NOC checks by agent/noc.load.per.core)>{$NOC.LOAD.PER.CORE.MAX}
+      name: 'NOC: Load per core above {$NOC.LOAD.PER.CORE.MAX}'
+      priority: AVERAGE
+      description: Load average over 1 minute, divided by the CPU count.
+      tags:
+      - tag: scope
+        value: performance
+    - uuid: ca75532f9ebe4df3acf5ed6bb63596e7
+      expression: last(/NOC checks by agent/noc.log.age[{$NOC.LOG.PATH}])>{$NOC.LOG.AGE.MAX}
+      name: 'NOC: {$NOC.LOG.PATH} has not been written for {$NOC.LOG.AGE.MAX}s'
+      priority: WARNING
+      description: The log this host should be filling has gone quiet.
+      tags:
+      - tag: scope
+        value: availability
+    - uuid: de9e066ca9074af2ab6a196eb4415b22
+      expression: last(/NOC checks by agent/noc.inode.used.pct[{$NOC.INODE.PATH}])>{$NOC.INODE.MAX}
+      name: 'NOC: Inodes above {$NOC.INODE.MAX}% on {$NOC.INODE.PATH}'
+      priority: HIGH
+      description: A full inode table fails writes even when there is free space left.
+      tags:
+      - tag: scope
+        value: capacity
+    macros:
+    - macro: '{$NOC.CONNTRACK.MAX}'
+      value: '80'
+      description: Warn when the conntrack table is this full, in percent.
+    - macro: '{$NOC.FILES.MAX}'
+      value: '90'
+      description: Warn when open file handles reach this share of the limit, in percent.
+    - macro: '{$NOC.INODE.MAX}'
+      value: '90'
+      description: Warn when inode usage reaches this percentage.
+    - macro: '{$NOC.INODE.PATH}'
+      value: /var/log
+      description: Path whose filesystem the inode item reads.
+    - macro: '{$NOC.LOAD.PER.CORE.MAX}'
+      value: '2'
+      description: Warn when load average per CPU is above this.
+    - macro: '{$NOC.LOG.AGE.MAX}'
+      value: '900'
+      description: Warn when the log file is older than this many seconds.
+    - macro: '{$NOC.LOG.PATH}'
+      value: /var/log/syslog
+      description: Log file watched by the log age item.
+    - macro: '{$NOC.TCP.STATE.MAX}'
+      value: '5000'
+      description: Warn when any single socket state holds more sockets than this.
