@@ -83,8 +83,23 @@ def main():
           any("noc_checks.conf" in mount for mount in services.get("agent", {}).get("volumes", [])))
     check("grafana installs the Zabbix plugin",
           "alexanderzobnin-zabbix-app" in str(services.get("grafana", {}).get("environment", {})))
-    check("grafana opens without a login form",
-          str(services.get("grafana", {}).get("environment", {})).find("GF_AUTH_DISABLE_LOGIN_FORM") >= 0)
+    grafana_env = services.get("grafana", {}).get("environment", {}) or {}
+
+    # Security: nothing in the demo may be reachable from outside this machine,
+    # and the anonymous Grafana user must not be able to change anything.
+    for service_name, service in services.items():
+        for mapping in service.get("ports", []) or []:
+            published = str(mapping)
+            check("{} publishes only on loopback ({})".format(service_name, published),
+                  published.startswith("127.0.0.1:") or published.startswith("[::1]:"))
+    check("the Zabbix trapper port is not published to the host",
+          "ports" not in services.get("server", {}))
+    check("grafana anonymous role is read-only",
+          str(grafana_env.get("GF_AUTH_ANONYMOUS_ORG_ROLE", "")).lower() == "viewer")
+    check("grafana keeps the login form, so an admin can still edit",
+          str(grafana_env.get("GF_AUTH_DISABLE_LOGIN_FORM", "false")).lower() != "true")
+    check("grafana sets an admin login explicitly",
+          "GF_SECURITY_ADMIN_USER" in grafana_env and "GF_SECURITY_ADMIN_PASSWORD" in grafana_env)
     check("the seed runs on demand, not with every up",
           services.get("seed", {}).get("profiles") == ["seed"])
 

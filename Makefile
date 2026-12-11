@@ -17,7 +17,8 @@ seed:
 urls:
 	@echo ""
 	@echo "Zabbix frontend: http://localhost:8080  (Admin / zabbix)"
-	@echo "Grafana:         http://localhost:3000  (anonymous admin, opens on the demo dashboard)"
+	@echo "Both are bound to 127.0.0.1 only: this stack is reachable from this machine, nothing else."
+	@echo "Grafana:         http://localhost:3000  (opens on the demo dashboard read-only; admin / admin to edit)"
 	@echo "The seed pushes one value above the template threshold, so a problem is open on purpose."
 
 down:

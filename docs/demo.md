@@ -17,7 +17,7 @@ That builds the agent image, starts the stack, runs the seed job and prints the 
 | `grafana` | Grafana with the Zabbix plugin, datasource and dashboard provisioned from `demo/grafana/`, http://localhost:3000 |
 | `seed` | one-shot job: imports the templates, creates the host, pushes values, then exits |
 
-Nothing in the stack is clicked through: the datasource, the dashboard, the templates and the host all come from files or the seed job. Grafana runs with anonymous admin and no login form, so the dashboard is the first thing on screen.
+Nothing in the stack is clicked through: the datasource, the dashboard, the templates and the host all come from files or the seed job. Grafana serves the demo dashboard read-only to anyone on this machine; editing it needs the admin login below.
 
 ## What the seed does
 
@@ -41,8 +41,18 @@ One value is set on purpose: the pushed load per core is `5.00`, above the trapp
 ## Requirements and knobs
 
 - Docker with the compose plugin (v2). The first run pulls images and the Grafana plugin, so it needs internet.
-- Ports 8080, 3000 and 10051 on the host must be free.
+- Ports 8080 (Zabbix) and 3000 (Grafana) must be free on the host. Both are bound to 127.0.0.1. The Zabbix trapper port 10051 is not published at all: the seed pushes from inside the compose network.
 - Every variable in `docker-compose.demo.yml` has a lab default, so no `.env` file is needed. `POSTGRES_PASSWORD`, `AGENT_HOST`, `ZABBIX_USER`, `ZABBIX_PASSWORD`, `DEMO_LOAD_VALUE` and `PHP_TZ` are the ones worth changing.
+
+## Security: this stack is local only
+
+- Every published port is bound to `127.0.0.1`, so the frontend and the dashboard are reachable from this machine and nowhere else. Do not widen those bindings on a machine that shares a network with anything you do not trust, and do not port-forward them.
+- Grafana allows anonymous access as **Viewer**: anyone who opens http://localhost:3000 sees the dashboard and cannot change it. Editing needs the admin login, `admin` / `admin` by default, overridable with `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD`.
+- The Zabbix frontend keeps its documented login, `Admin` / `zabbix`, which is the Zabbix default. Change it before the stack is reachable by anything other than you.
+- The trapper port is not published, and the seed runs inside the compose network, so nothing outside needs port 10051.
+- Grafana installs the Zabbix plugin from grafana.com at startup, so the containers need outbound internet on the first run.
+
+`tests/test_demo.py` fails if a published port is not loopback, if Grafana's anonymous role is anything but Viewer, if the Grafana login form is disabled, or if the trapper port is published, so the demo cannot quietly reopen any of this.
 
 ## What can go wrong
 
@@ -56,7 +66,7 @@ One value is set on purpose: the pushed load per core is `5.00`, above the trapp
 python3 tests/test_demo.py
 ```
 
-53 checks with no Docker: the compose file has every service, every `${VAR}` has a default, mounted paths exist, the provisioning files point at the Zabbix plugin and the mounted dashboard directory, the dashboard JSON parses and its panels do not overlap, the seed's dry run prints the right steps, an unreachable API exits 1 with a message, and a full seed against `tests/mock_zabbix.py` and `tests/mock_trapper.py` makes the expected API calls (both imports, Bearer auth, one `host.create` with both templates) and pushes the expected values.
+53 checks with no Docker: the compose file has every service, every `${VAR}` has a default, mounted paths exist, the provisioning files point at the Zabbix plugin and the mounted dashboard directory, the dashboard JSON parses and its panels do not overlap, every published port is loopback only, Grafana's anonymous role is Viewer with the login form kept, the trapper port is not published, the seed's dry run prints the right steps, an unreachable API exits 1 with a message, and a full seed against `tests/mock_zabbix.py` and `tests/mock_trapper.py` makes the expected API calls (both imports, Bearer auth, one `host.create` with both templates) and pushes the expected values.
 
 What those checks cannot tell you is whether the containers actually come up and the panels render. That needs a Docker host.
 

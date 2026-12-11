@@ -9,6 +9,11 @@
 # Defaults are lab values and work with no .env file. Override any of them in
 # the environment (POSTGRES_PASSWORD, AGENT_HOST, ZABBIX_USER, ...).
 #
+# Every published port is bound to 127.0.0.1, so the stack is reachable from
+# this machine only. The trapper port is not published at all: the seed pushes
+# from inside the compose network. Do not widen these bindings on a machine
+# that shares a network with anything you do not trust.
+#
 # Lab / learning project. Not production work.
 
 services:
@@ -36,8 +41,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    ports:
-      - "10051:10051"
 
   web:
     image: zabbix/zabbix-web-nginx-pgsql:alpine-7.0-latest
@@ -52,7 +55,7 @@ services:
     depends_on:
       - server
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
   # The stock agent 2 image has no python, so the demo builds one with it and
   # mounts the collector and its UserParameter file into the container.
@@ -73,10 +76,12 @@ services:
     image: grafana/grafana:11.3.0
     environment:
       GF_INSTALL_PLUGINS: alexanderzobnin-zabbix-app
-      # The demo opens straight on the dashboard: no login, no clicking.
+      # The dashboard opens for anyone on this machine, read-only. Editing needs
+      # the admin login below, which is the Grafana lab default.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
-      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/zabbix-lab-demo.json
       ZABBIX_USER: ${ZABBIX_USER:-Admin}
       ZABBIX_PASSWORD: ${ZABBIX_PASSWORD:-zabbix}
@@ -85,7 +90,7 @@ services:
       - ./demo/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafanadata:/var/lib/grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - web
 
