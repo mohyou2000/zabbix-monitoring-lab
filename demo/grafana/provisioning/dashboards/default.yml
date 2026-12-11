@@ -1,0 +1,17 @@
+# Dashboard provider for the demo stack: Grafana reads every JSON file in the
+# mounted directory and keeps the dashboard in step with the repo.
+
+apiVersion: 1
+
+providers:
+  - name: zabbix-lab
+    orgId: 1
+    folder: Lab
+    folderUid: zabbix-lab
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

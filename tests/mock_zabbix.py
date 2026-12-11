@@ -13,6 +13,7 @@ Lab / learning project.
 
 import argparse
 import json
+import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -45,6 +46,9 @@ def record(entry):
         handle.write(json.dumps(entry) + "\n")
 
 
+AUTH_HEADER = [None]
+
+
 def handle_method(method, params):
     if method == "apiinfo.version":
         return "6.0.5"
@@ -52,16 +56,35 @@ def handle_method(method, params):
         wanted = (params or {}).get("filter", {}).get("name")
         return [g for g in GROUPS if not wanted or g["name"] in wanted]
     if method == "template.get":
-        wanted = (params or {}).get("filter", {}).get("name")
-        return [t for t in TEMPLATES if not wanted or t["name"] in wanted]
+        filters = (params or {}).get("filter", {}) or {}
+        wanted = filters.get("name") or filters.get("host")
+        key = "name" if filters.get("name") else "host"
+        return [t for t in TEMPLATES if not wanted or t[key] in wanted]
     if method == "host.get":
         wanted = (params or {}).get("filter", {}).get("host")
         return [h for h in HOSTS if not wanted or h["host"] in wanted]
+    if method == "user.login":
+        record({"method": "user.login", "params": params, "authorization": AUTH_HEADER[0]})
+        return "mock-session-token"
+    if method == "configuration.import":
+        record({"method": "configuration.import", "params": params,
+                "authorization": AUTH_HEADER[0]})
+        # The imported templates become visible to template.get, like a real server.
+        imported = []
+        for name in re.findall(r"^\s*template:\s*(\S.*?)\s*$", params.get("source", ""),
+                               re.MULTILINE):
+            name = name.strip("'\"")
+            if not any(item["host"] == name for item in TEMPLATES):
+                TEMPLATES.append({"templateid": str(90000 + len(TEMPLATES)), "host": name,
+                                  "name": name})
+            imported.append({"name": name})
+        return {"templates": {"created": imported, "updated": []}}
     if method == "host.create":
         hostid = str(NEXT_HOSTID[0])
         NEXT_HOSTID[0] += 1
         HOSTS.append({"hostid": hostid, "host": params["host"], "name": params["host"]})
-        record({"method": "host.create", "params": params, "assigned_hostid": hostid})
+        record({"method": "host.create", "params": params, "assigned_hostid": hostid,
+                "authorization": AUTH_HEADER[0]})
         return {"hostids": [hostid]}
     if method == "maintenance.create":
         record({"method": "maintenance.create", "params": params})
@@ -74,6 +97,7 @@ def handle_method(method, params):
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        AUTH_HEADER[0] = self.headers.get("Authorization")
         try:
             result = handle_method(body["method"], body.get("params"))
             reply = {"jsonrpc": "2.0", "result": result, "id": body.get("id")}

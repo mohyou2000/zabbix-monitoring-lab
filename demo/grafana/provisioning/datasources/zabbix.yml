@@ -1,0 +1,28 @@
+# Grafana datasource for the demo stack, provisioned from this file so the
+# dashboard works without clicking through the UI.
+#
+# The username and password come from the environment of the grafana service
+# in docker-compose.demo.yml (ZABBIX_USER / ZABBIX_PASSWORD, default
+# Admin / zabbix, the Zabbix frontend defaults for a fresh lab install).
+
+apiVersion: 1
+
+datasources:
+  - name: Zabbix
+    type: alexanderzobnin-zabbix-datasource
+    access: proxy
+    url: http://web:8080/api_jsonrpc.php
+    isDefault: true
+    editable: true
+    jsonData:
+      username: $__env{ZABBIX_USER}
+      trends: true
+      trendsFrom: "7d"
+      trendsRange: "4d"
+      cacheTTL: "1h"
+      alerting: true
+      alertingMinSeverity: 3
+      addThresholds: false
+      disableDataAlignment: false
+    secureJsonData:
+      password: $__env{ZABBIX_PASSWORD}

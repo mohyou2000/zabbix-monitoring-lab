@@ -1,0 +1,57 @@
+{
+  "uid": "zabbix-lab-demo",
+  "title": "Zabbix lab demo",
+  "description": "Active problems from the Zabbix datasource. The demo seed pushes one value above the template threshold so there is something to look at.",
+  "tags": ["zabbix", "lab"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {"from": "now-3h", "to": "now"},
+  "timepicker": {},
+  "templating": {"list": []},
+  "annotations": {"list": []},
+  "panels": [
+    {
+      "id": 1,
+      "type": "zabbix-problems",
+      "title": "Active problems",
+      "datasource": {"type": "alexanderzobnin-zabbix-datasource", "uid": "zabbix"},
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 12},
+      "options": {
+        "problems": {
+          "showProblems": "problems",
+          "group": [],
+          "host": [],
+          "application": [],
+          "severity": [],
+          "problem": "",
+          "acknowledged": "all",
+          "unacknowledged": true,
+          "minSeverity": 0
+        },
+        "layout": {
+          "showTimeline": false,
+          "showTags": true,
+          "showAckButton": true,
+          "pagesSize": 10,
+          "sortProblems": "lastchange",
+          "highlightBackground": false,
+          "ackEventColor": "rgb(56, 219, 156)",
+          "okEventColor": "rgb(56, 219, 156)"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "text",
+      "title": "What you are looking at",
+      "datasource": {"type": "datasource", "uid": "-- Dashboard --"},
+      "gridPos": {"x": 0, "y": 12, "w": 24, "h": 6},
+      "options": {
+        "mode": "markdown",
+        "content": "## Zabbix lab demo\n\n**Zabbix frontend** http://localhost:8080 - **Grafana** http://localhost:3000\n\nThe seed job imported `templates/template_app_noc_checks_by_agent.yaml` and `templates/template_app_noc_trapper_demo.yaml`, created the host `lab-agent-01` and pushed the collector's trapper values. The pushed load per core is above the template threshold on purpose, so one problem stays open.\n\nPassive items come from the agent container running `scripts/noc_checks.py` through the UserParameters in `scripts/noc_checks.conf`. Trapper items come from the seed job pushing through `scripts/zabbix_sender.py`.\n\nLab / learning project."
+      }
+    }
+  ]
+}

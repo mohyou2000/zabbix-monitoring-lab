@@ -4,6 +4,14 @@
 
 A Docker Compose lab to practice Zabbix: server, web UI, PostgreSQL, and a local agent. Includes a Python script that registers hosts through the Zabbix API.
 
+## One-command demo
+```bash
+make demo
+```
+Zabbix server, frontend and agent 2 come up with this repo's userparameter checks, Grafana comes up with the Zabbix datasource and dashboard provisioned from files, and a seed job imports the templates, creates the host and pushes live values. Nothing is clicked in the UI.
+
+Zabbix http://localhost:8080 (Admin / zabbix) - Grafana http://localhost:3000, which opens straight on the demo dashboard. `make down` stops it, `make clean` wipes the volumes. The seed pushes one value above the template threshold on purpose, so there is a real open problem to look at. `docs/demo.md` covers what comes up, what the seed does and what can go wrong.
+
 ## Run
 ```bash
 cp .env.example .env   # change the passwords

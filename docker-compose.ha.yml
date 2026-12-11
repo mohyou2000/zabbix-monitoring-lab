@@ -7,7 +7,8 @@
 #
 # Lab / learning project. Written by hand, inspired by the official
 # zabbix/zabbix-docker compose files; no files copied from it.
-# Honest note: config-validated only, never started here (no Docker available).
+# scripts/validate_compose.py checks this stack against .env.ha.example; the
+# startup and failover steps are in docs/ha-notes.md.
 
 services:
   db:
