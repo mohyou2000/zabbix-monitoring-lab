@@ -4,6 +4,14 @@
 
 A Docker Compose lab to practice Zabbix: server, web UI, PostgreSQL, and a local agent. Includes a Python script that registers hosts through the Zabbix API.
 
+## Checks you can run here
+
+```bash
+make check
+```
+
+313 checks, none of which need Docker or a Zabbix server: both compose stacks against their env files (30), the five templates (138), the API toolkit against a mock JSON-RPC server (20), the NOC collector against a saved `/proc` tree (35), the trapper sender against a mock trapper (32), and the demo stack and seed (58). Needs `python3` and `PyYAML`.
+
 ## One-command demo
 ```bash
 make demo
@@ -44,7 +52,7 @@ python3 scripts/add_host.py lab-linux-01 172.20.0.10 "Linux servers" "Linux by Z
 `python3 scripts/validate_templates.py templates/*.yaml` checks template structure (UUIDs, key references, master items, trigger expressions) before importing. Tested here against saved HAProxy output in `tests/fixtures/`; not yet imported into a live Zabbix server.
 
 ## API toolkit
-`scripts/zabbix_toolkit.py` automates day-to-day API work: bulk host registration from a CSV inventory (`import-hosts`), maintenance windows (`maintenance`), and a Markdown report of active problems (`problem-report`). Written by hand, inspired by the official zabbix/python-zabbix-utils library. Tested offline against `tests/mock_zabbix.py`, a mock JSON-RPC server that records every call (`python3 tests/test_toolkit.py`, 17 checks); point it at a real server with `--url`.
+`scripts/zabbix_toolkit.py` automates day-to-day API work: bulk host registration from a CSV inventory (`import-hosts`), maintenance windows (`maintenance`), and a Markdown report of active problems (`problem-report`). Written by hand, inspired by the official zabbix/python-zabbix-utils library. Tested offline against `tests/mock_zabbix.py`, a mock JSON-RPC server that records every call (`python3 tests/test_toolkit.py`, 20 checks); point it at a real server with `--url`.
 
 ## Userparameters and trapper pushes
 `scripts/noc_checks.py` collects what a NOC watches on a Linux host straight from /proc: load per core, zombie processes, conntrack table usage, open file handles, TCP sockets per state (with LLD discovery), inode usage and the age of a log file. `scripts/noc_checks.conf` holds the UserParameter lines. A check that cannot read its source exits non-zero, so the item goes unsupported instead of reporting a quiet zero.

@@ -66,7 +66,7 @@ One value is set on purpose: the pushed load per core is `5.00`, above the trapp
 python3 tests/test_demo.py
 ```
 
-53 checks with no Docker: the compose file has every service, every `${VAR}` has a default, mounted paths exist, the provisioning files point at the Zabbix plugin and the mounted dashboard directory, the dashboard JSON parses and its panels do not overlap, every published port is loopback only, Grafana's anonymous role is Viewer with the login form kept, the trapper port is not published, the seed's dry run prints the right steps, an unreachable API exits 1 with a message, and a full seed against `tests/mock_zabbix.py` and `tests/mock_trapper.py` makes the expected API calls (both imports, Bearer auth, one `host.create` with both templates) and pushes the expected values.
+58 checks with no Docker: the compose file has every service, every `${VAR}` has a default, mounted paths exist, the provisioning files point at the Zabbix plugin and the mounted dashboard directory, the dashboard JSON parses and its panels do not overlap, every published port is loopback only, Grafana's anonymous role is Viewer with the login form kept, the trapper port is not published, the seed's dry run prints the right steps, an unreachable API exits 1 with a message, and a full seed against `tests/mock_zabbix.py` and `tests/mock_trapper.py` makes the expected API calls (both imports, Bearer auth, one `host.create` with both templates) and pushes the expected values.
 
 What those checks cannot tell you is whether the containers actually come up and the panels render. That needs a Docker host.
 
