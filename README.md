@@ -66,3 +66,11 @@ Both halves run without a server. `python3 tests/test_noc_checks.py` drives the 
 ## High-availability stack
 `docker-compose.ha.yml` runs native Zabbix server HA (6.0+): two server nodes against one PostgreSQL (one active, one standby), the frontend learns the active node from the database, and the agent reports to both nodes so monitoring survives a failover. `docs/ha-notes.md` explains the design and gives a failover test plan. Written by hand, inspired by the official zabbix/zabbix-docker compose files. `python3 scripts/validate_compose.py docker-compose.yml:.env.example docker-compose.ha.yml:.env.ha.example` checks both stacks (30 checks, no Docker needed); docs/ha-notes.md has the startup and failover test steps.
 
+## Other labs in this series
+
+- [grafana-prometheus-lab](https://github.com/mohyou2000/grafana-prometheus-lab) - Provisioned Grafana with Prometheus and Zabbix datasources, dashboards as JSON, and an alert rule audit that runs on the files.
+- [log-pipeline-lab](https://github.com/mohyou2000/log-pipeline-lab) - Fluentd to OpenSearch log pipeline, with the index template and dashboards kept in the repo and checked without OpenSearch.
+- [ansible-zabbix-agent](https://github.com/mohyou2000/ansible-zabbix-agent) - Ansible role that rolls out Zabbix Agent 2 on Debian/Ubuntu, with host registration through the JSON-RPC API.
+- [windows-server-virtualization-lab](https://github.com/mohyou2000/windows-server-virtualization-lab) - PowerShell for Hyper-V and PowerCLI inventory, with Python reviews that read the saved exports.
+
+Each one stands alone: its own compose file or playbook, its own checks, nothing shared between them.
