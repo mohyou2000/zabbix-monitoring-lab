@@ -22,8 +22,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLIENT = os.path.join(ROOT, "scripts", "zabbix_sender.py")
 MOCK = os.path.join(ROOT, "tests", "mock_trapper.py")
 
-PORT = 18351
-GARBAGE_PORT = 18352
+# Ports are picked per mock from the free range: a fixed port can still be held
+# by the previous mock's socket when the next one starts, and the sender then
+# hits a closed port and exits 1 where the test expects 2.
+PORT = None
 STATE = "/tmp/zabbix_trapper_state.jsonl"
 GARBAGE_STATE = "/tmp/zabbix_trapper_garbage.jsonl"
 
@@ -44,12 +46,16 @@ def start_mock(port, state, *extra):
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     deadline = time.time() + 10
     while time.time() < deadline:
+        if server.poll() is not None:
+            raise SystemExit(
+                "mock trapper on port {} exited with {} before it accepted a connection"
+                .format(port, server.returncode))
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=0.5):
                 return server
         except OSError:
             time.sleep(0.1)
-    return server
+    raise SystemExit("mock trapper on port {} never accepted a connection".format(port))
 
 
 def requests_sent(state):
@@ -60,19 +66,27 @@ def requests_sent(state):
         return [json.loads(line) for line in handle if '"items"' in line]
 
 
-def run_client(*argv, port=PORT):
+def run_client(*argv, port=None):
+    if port is None:
+        port = PORT
     return subprocess.run(
         [sys.executable, CLIENT, "--server", "127.0.0.1", "--port", str(port)] + list(argv),
         capture_output=True, text=True, cwd=ROOT)
 
 
-def closed_port():
+def free_port():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]
 
 
+def closed_port():
+    return free_port()
+
+
 def main():
+    global PORT
+    PORT = free_port()
     server = start_mock(PORT, STATE)
     try:
         proc = run_client("--host", "lab-linux-01", "noc.push.heartbeat=1")
@@ -159,6 +173,7 @@ def main():
     finally:
         server.terminate()
 
+    PORT = free_port()
     rejecting = start_mock(PORT, STATE, "--reject-key", "noc.push.heartbeat")
     try:
         proc = run_client("--host", "web01", "noc.push.heartbeat=1", "noc.push.load.per.core=0.5")
@@ -167,9 +182,10 @@ def main():
     finally:
         rejecting.terminate()
 
-    garbage = start_mock(GARBAGE_PORT, GARBAGE_STATE, "--garbage")
+    garbage_port = free_port()
+    garbage = start_mock(garbage_port, GARBAGE_STATE, "--garbage")
     try:
-        proc = run_client("--host", "web01", "--port", str(GARBAGE_PORT), "noc.push.heartbeat=1")
+        proc = run_client("--host", "web01", "--port", str(garbage_port), "noc.push.heartbeat=1")
         check("a non-protocol response exits 1", proc.returncode == 1)
         check("a non-protocol response is named as such", "not a Zabbix sender frame" in proc.stderr)
     finally:
