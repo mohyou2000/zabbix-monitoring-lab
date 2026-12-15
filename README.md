@@ -27,6 +27,8 @@ docker compose up -d
 ```
 Web UI: http://localhost:8080 (default login Admin / zabbix, change it right away).
 
+`docs/architecture.md` has a one-page diagram of how the pieces fit: who talks to whom, and which file is responsible for what.
+
 ## What I practice here
 - Hosts, templates, items, triggers, actions
 - Linux agent monitoring (CPU, memory, disk, network)
