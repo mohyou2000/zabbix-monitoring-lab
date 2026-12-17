@@ -1,21 +1,29 @@
 #!/usr/bin/env python3
 """Sanity-check docker-compose files without Docker.
 
-For each compose file given: YAML parses, service names and depends_on
-references resolve, published host ports are unique, and every ${VAR}
-referenced in the file exists in the matching env example file.
+For each compose file: YAML parses, service names and depends_on references
+resolve, published host ports are unique, every published port is bound to
+127.0.0.1, and every ${VAR} without a default is documented in the matching env
+example file.
 
-    python3 scripts/validate_compose.py docker-compose.yml:.env.example docker-compose.ha.yml:.env.ha.example
+With no arguments it checks every docker-compose*.yml in the repo, pairing
+docker-compose.ha.yml with .env.ha.example and everything else with
+.env.example. Arguments still work when you want one file:
+
+    python3 scripts/validate_compose.py docker-compose.yml:.env.example
 
 Lab / learning project.
 """
 
+import glob
+import os
 import re
 import sys
 
 import yaml
 
-VAR_RE = re.compile(r"\$\{([A-Z0-9_]+)(?::-[^}]*)?\}")
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VAR_RE = re.compile(r"\$\{([A-Z0-9_]+)(:-[^}]*)?\}")
 failures = []
 checks = 0
 
@@ -27,6 +35,20 @@ def check(description, ok):
     print("[{}] {}".format(status, description))
     if not ok:
         failures.append(description)
+
+
+def parse_port(mapping):
+    """(host_ip, host_port, protocol) for one compose port mapping."""
+    text = str(mapping).strip().strip('"').strip("'")
+    protocol = "tcp"
+    if "/" in text:
+        text, protocol = text.rsplit("/", 1)
+    parts = text.split(":")
+    if len(parts) == 1:
+        return None, parts[0], protocol          # container port only
+    if len(parts) == 2:
+        return None, parts[0], protocol          # host:container
+    return ":".join(parts[:-2]), parts[-2], protocol
 
 
 def validate(compose_path, env_path):
@@ -43,7 +65,8 @@ def validate(compose_path, env_path):
     check("{}: has services".format(compose_path), len(services) > 0)
 
     for name, svc in services.items():
-        check("{}: service '{}' has an image".format(compose_path, name), bool(svc.get("image")))
+        check("{}: service '{}' has an image or a build".format(compose_path, name),
+              bool(svc.get("image") or svc.get("build")))
         deps = svc.get("depends_on", [])
         dep_names = deps.keys() if isinstance(deps, dict) else deps
         for dep in dep_names:
@@ -53,14 +76,23 @@ def validate(compose_path, env_path):
     ports = []
     for name, svc in services.items():
         for mapping in svc.get("ports", []) or []:
-            host_port = str(mapping).split(":")[0].strip('"')
-            ports.append((host_port, name))
+            host_ip, host_port, protocol = parse_port(mapping)
+            ports.append((host_ip, host_port, protocol, name))
     seen = {}
-    for port, name in ports:
-        if port in seen:
-            check("{}: host port {} used twice ({} and {})".format(compose_path, port, seen[port], name), False)
-        seen[port] = name
+    for host_ip, host_port, protocol, name in ports:
+        key = "{}:{}/{}".format(host_ip or "*", host_port, protocol)
+        if key in seen:
+            check("{}: host port {} used twice ({} and {})".format(compose_path, key, seen[key], name), False)
+        seen[key] = name
     check("{}: {} published host port(s) unique".format(compose_path, len(ports)), True)
+
+    # The lab is meant to answer on this machine only: anything else is a
+    # deliberate decision, so it has to fail here first.
+    for host_ip, host_port, protocol, name in ports:
+        check(
+            "{}: '{}' publishes {}/{} on 127.0.0.1".format(compose_path, name, host_port, protocol),
+            host_ip == "127.0.0.1",
+        )
 
     try:
         with open(env_path) as handle:
@@ -68,7 +100,9 @@ def validate(compose_path, env_path):
     except OSError:
         env_vars = set()
         check("{}: env example '{}' exists".format(compose_path, env_path), False)
-    for var in sorted(VAR_RE.findall(raw)):
+    for var, default in sorted(set(VAR_RE.findall(raw))):
+        if default:
+            continue          # has a fallback in the file, nothing to document
         check("{}: ${{{}}} documented in {}".format(compose_path, var, env_path), var in env_vars)
 
     # Zabbix 7.0 image conventions, regression checks for past mistakes:
@@ -95,10 +129,21 @@ def validate(compose_path, env_path):
                       "," not in active)
 
 
+def default_pairs():
+    """Every compose file in the repo, with the env example it belongs to."""
+    pairs = []
+    for path in sorted(glob.glob(os.path.join(REPO_ROOT, "docker-compose*.yml"))):
+        name = os.path.basename(path)
+        env_example = ".env.ha.example" if ".ha." in name else ".env.example"
+        pairs.append("{}:{}".format(name, env_example))
+    return pairs
+
+
 def main():
-    if len(sys.argv) < 2:
-        sys.exit("usage: validate_compose.py COMPOSE:ENV_EXAMPLE [...]")
-    for pair in sys.argv[1:]:
+    pairs = sys.argv[1:] or default_pairs()
+    if not pairs:
+        sys.exit("no docker-compose*.yml found")
+    for pair in pairs:
         compose_path, _, env_path = pair.partition(":")
         validate(compose_path, env_path or ".env.example")
     print()

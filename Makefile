@@ -28,7 +28,7 @@ clean:
 	$(COMPOSE) down -v
 
 check:
-	python3 scripts/validate_compose.py docker-compose.yml:.env.example docker-compose.ha.yml:.env.ha.example
+	python3 scripts/validate_compose.py
 	python3 scripts/validate_templates.py templates/*.yaml
 	python3 tests/test_toolkit.py
 	python3 tests/test_noc_checks.py

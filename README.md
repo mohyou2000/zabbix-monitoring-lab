@@ -10,7 +10,7 @@ A Docker Compose lab to practice Zabbix: server, web UI, PostgreSQL, and a local
 make check
 ```
 
-313 checks, none of which need Docker or a Zabbix server: both compose stacks against their env files (30), the five templates (138), the API toolkit against a mock JSON-RPC server (20), the NOC collector against a saved `/proc` tree (35), the trapper sender against a mock trapper (32), and the demo stack and seed (58). Needs `python3` and `PyYAML`.
+337 checks, none of which need Docker or a Zabbix server: the three compose files against their env files, including a check that every published port is bound to 127.0.0.1 (54), the five templates (138), the API toolkit against a mock JSON-RPC server (20), the NOC collector against a saved `/proc` tree (35), the trapper sender against a mock trapper (32), and the demo stack and seed (58). Needs `python3` and `PyYAML`.
 
 ## One-command demo
 ```bash
@@ -26,6 +26,8 @@ cp .env.example .env   # change the passwords
 docker compose up -d
 ```
 Web UI: http://localhost:8080 (default login Admin / zabbix, change it right away).
+
+Every published port in the three compose files is bound to 127.0.0.1, so the stack answers on this machine only and `scripts/validate_compose.py` fails if that changes. The server's 10051 mapping exists for agents outside the compose network: an agent on another host needs it widened to the address that host reaches, deliberately, one line in `docker-compose.yml`.
 
 `docs/architecture.md` has a one-page diagram of how the pieces fit: who talks to whom, and which file is responsible for what.
 

@@ -27,6 +27,12 @@ the same table, so it always talks to the active node without a load balancer.
   entrypoint (zabbix-docker templates/entrypoints/agent2.sh) ignores the old
   `ZBX_SERVER_ACTIVE` name.
 
+Host ports are bound to 127.0.0.1: 8080 for the frontend, 10051 for node1 and
+10052 for node2. The two server mappings are only for an agent outside the
+compose network; the agent in this stack reaches both nodes by service name. To
+accept an external agent, widen the mapping for the node it should talk to and
+keep the other on loopback.
+
 ## Things to verify in your own lab
 
 1. `docker compose -f docker-compose.ha.yml --env-file .env.ha up -d`

@@ -41,6 +41,12 @@ service.
         +--------------------------------------------------------------+
 ```
 
+Every published port in the three compose files is bound to 127.0.0.1, so the
+stack answers on this machine only. The server's 10051 mapping is there for an
+agent outside the compose network; the agent inside the stack reaches the
+server by service name, so widening that mapping is only needed for an external
+host, and it should be a deliberate edit rather than a default.
+
 The agent never talks to the database, and the API clients never talk to the
 agent: everything goes through the server, and the frontend is the only door
 for API calls. That is why the toolkit needs only `ZABBIX_URL` and

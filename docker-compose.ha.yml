@@ -32,7 +32,7 @@ services:
       ZBX_NODEADDRESS: server-node1:10051
     depends_on:
       db: {condition: service_healthy}
-    ports: ["10051:10051"]
+    ports: ["127.0.0.1:10051:10051"]
 
   server-node2:
     image: zabbix/zabbix-server-pgsql:alpine-7.0-latest
@@ -44,7 +44,7 @@ services:
       ZBX_NODEADDRESS: server-node2:10051
     depends_on:
       db: {condition: service_healthy}
-    ports: ["10052:10051"]   # host port differs; container port stays 10051
+    ports: ["127.0.0.1:10052:10051"]   # host port differs; container port stays 10051
 
   web:
     image: zabbix/zabbix-web-nginx-pgsql:alpine-7.0-latest
@@ -56,7 +56,7 @@ services:
       ZBX_SERVER_NAME: Lab HA
       PHP_TZ: Africa/Casablanca
     depends_on: [server-node1, server-node2]
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
 
   agent:
     image: zabbix/zabbix-agent2:alpine-7.0-latest
