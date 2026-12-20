@@ -113,8 +113,10 @@ steps are written down there because a two-node setup is easy to get wrong.
 
 ## What runs without a server
 
-`make check` covers the file-level side: the compose files, the templates, the
-API toolkit against a mock JSON-RPC server, the collector against a saved
-`/proc` tree, the sender against a mock trapper, and the demo stack's own
-wiring. None of it needs Docker or a Zabbix server, which is what makes it
-usable in a plain checkout.
+`make check` covers the file-level side: the compose files and the validator's
+own tests against deliberately broken ones, the templates, the API toolkit
+against a mock JSON-RPC server, the collector against a saved `/proc` tree, the
+sender against a mock trapper, the HAProxy collector against saved `show stat`
+output and a TCP stats socket, and the demo stack's own wiring. None of it
+needs Docker or a Zabbix server, which is what makes it usable in a plain
+checkout.
