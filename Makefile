@@ -31,6 +31,7 @@ check:
 	python3 scripts/validate_compose.py
 	python3 tests/test_validate_compose.py
 	python3 scripts/validate_templates.py templates/*.yaml
+	python3 tests/test_validate_templates.py
 	python3 tests/test_toolkit.py
 	python3 tests/test_noc_checks.py
 	python3 tests/test_sender.py

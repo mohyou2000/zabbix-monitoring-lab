@@ -10,7 +10,7 @@ A Docker Compose lab to practice Zabbix: server, web UI, PostgreSQL, and a local
 make check
 ```
 
-373 checks, none of which need Docker or a Zabbix server: the three compose files against their env files, including a check that every published port is bound to 127.0.0.1 (54), the validator's own tests against deliberately widened and duplicated ports (16), the five templates (138), the API toolkit against a mock JSON-RPC server (20), the NOC collector against a saved `/proc` tree (35), the trapper sender against a mock trapper (32), the HAProxy collector against saved `show stat` output and a TCP socket (20), and the demo stack and seed (58). Needs `python3` and `PyYAML`.
+392 checks, none of which need Docker or a Zabbix server: the three compose files against their env files, including a check that every published port is bound to 127.0.0.1 (54), the validator's own tests against deliberately widened and duplicated ports (16), the five templates (138), the template validator's own tests against broken copies of one (19), the API toolkit against a mock JSON-RPC server (20), the NOC collector against a saved `/proc` tree (35), the trapper sender against a mock trapper (32), the HAProxy collector against saved `show stat` output and a TCP socket (20), and the demo stack and seed (58). Needs `python3` and `PyYAML`.
 
 ## One-command demo
 ```bash
