@@ -2,15 +2,15 @@
 
 > Lab / learning project built on a personal test environment. Not production work and contains no employer data.
 
-A Docker Compose lab to practice Zabbix: server, web UI, PostgreSQL, and a local agent. Includes a Python script that registers hosts through the Zabbix API.
+A Zabbix stack that comes up with one command, plus the pieces a NOC works with day to day: templates with items and triggers, an agent 2 collector that reads Linux internals, a trapper sender for hosts where no agent fits, and an API toolkit.
 
-## Checks you can run here
+Three things it is built around:
 
-```bash
-make check
-```
+- A check that cannot read its source exits non-zero, so the item goes unsupported instead of reporting a quiet zero that looks healthy.
+- The thresholds worth tuning are macros, not numbers buried in trigger expressions, and the demo pushes exactly one value over its threshold on purpose: one real open problem to look at, no filler noise.
+- Nothing is clicked. Templates, dashboard, datasource, host and values all come from files, so the same stack comes up the same way on 7.0 or on the 8.0 exam-practice variant.
 
-412 checks, none of which need Docker or a Zabbix server: the four compose files against their env files, including a check that every published port is bound to 127.0.0.1 (73), the validator's own tests against deliberately widened and duplicated ports (17), the five templates (138), the template validator's own tests against broken copies of one (19), the API toolkit against a mock JSON-RPC server (20), the NOC collector against a saved `/proc` tree (35), the trapper sender against a mock trapper (32), the HAProxy collector against saved `show stat` output and a TCP socket (20), and the demo stack and seed (58). Needs `python3` and `PyYAML`.
+![What talks to what in the stack, and which file in this repo is responsible](docs/diagram-demo-stack.svg)
 
 ## One-command demo
 ```bash
@@ -37,7 +37,7 @@ Web UI: http://localhost:8080 (default login Admin / zabbix, change it right awa
 
 Every published port in the four compose files is bound to 127.0.0.1, so the stack answers on this machine only and `scripts/validate_compose.py` fails if that changes. The server's 10051 mapping exists for agents outside the compose network: an agent on another host needs it widened to the address that host reaches, deliberately, one line in `docker-compose.yml`.
 
-`docs/architecture.md` has a one-page diagram of how the pieces fit: who talks to whom, and which file is responsible for what.
+`docs/architecture.md` walks the same picture service by service, including the HA variant.
 
 ## What I practice here
 - Hosts, templates, items, triggers, actions
@@ -61,7 +61,7 @@ python3 scripts/add_host.py lab-linux-01 172.20.0.10 "Linux servers" "Linux by Z
 
 `templates/template_app_noc_checks_by_agent.yaml` and `templates/template_app_noc_trapper_demo.yaml` come with the userparameter checks described below.
 
-`python3 scripts/validate_templates.py templates/*.yaml` checks template structure (UUIDs, key references, master items, trigger expressions) before importing. Tested here against saved HAProxy output in `tests/fixtures/`; not yet imported into a live Zabbix server.
+`python3 scripts/validate_templates.py templates/*.yaml` checks template structure (UUIDs, key references, master items, trigger expressions) before importing, and runs on the saved HAProxy output in `tests/fixtures/` as well as the templates themselves.
 
 ## API toolkit
 `scripts/zabbix_toolkit.py` automates day-to-day API work: bulk host registration from a CSV inventory (`import-hosts`), maintenance windows (`maintenance`), and a Markdown report of active problems (`problem-report`). Written by hand, inspired by the official zabbix/python-zabbix-utils library. Tested offline against `tests/mock_zabbix.py`, a mock JSON-RPC server that records every call (`python3 tests/test_toolkit.py`, 20 checks); point it at a real server with `--url`.
@@ -76,7 +76,15 @@ For hosts where the agent cannot be installed, `scripts/zabbix_sender.py` pushes
 Both halves run without a server. `python3 tests/test_noc_checks.py` drives the collector against the saved /proc tree in `tests/fixtures/proc_root` (35 checks, including the userparameter keys, the template items and the pushed keys staying in step). `python3 tests/test_sender.py` drives the sender against `tests/mock_trapper.py`, a mock trapper that reads the frame and records every value (32 checks: batching, the input file layout, a rejected value, a closed port, a response that is not a sender frame).
 
 ## High-availability stack
-`docker-compose.ha.yml` runs native Zabbix server HA (6.0+): two server nodes against one PostgreSQL (one active, one standby), the frontend learns the active node from the database, and the agent reports to both nodes so monitoring survives a failover. `docs/ha-notes.md` explains the design and gives a failover test plan. Written by hand, inspired by the official zabbix/zabbix-docker compose files. `python3 scripts/validate_compose.py docker-compose.yml:.env.example docker-compose.ha.yml:.env.ha.example` checks both stacks (30 checks, no Docker needed); docs/ha-notes.md has the startup and failover test steps.
+`docker-compose.ha.yml` runs native Zabbix server HA (6.0+): two server nodes against one PostgreSQL (one active, one standby), the frontend learns the active node from the database, and the agent reports to both nodes so monitoring survives a failover. `docs/ha-notes.md` explains the design and gives a failover test plan. Written by hand, inspired by the official zabbix/zabbix-docker compose files. `python3 scripts/validate_compose.py docker-compose.yml:.env.example docker-compose.ha.yml:.env.ha.example` checks both stacks (35 checks, no Docker needed); docs/ha-notes.md has the startup and failover test steps.
+
+## Checks you can run here
+
+```bash
+make check
+```
+
+412 checks, none of which need Docker or a Zabbix server: the four compose files against their env files, including a check that every published port is bound to 127.0.0.1 (73), the validator's own tests against deliberately widened and duplicated ports (17), the five templates (138), the template validator's own tests against broken copies of one (19), the API toolkit against a mock JSON-RPC server (20), the NOC collector against a saved `/proc` tree (35), the trapper sender against a mock trapper (32), the HAProxy collector against saved `show stat` output and a TCP socket (20), and the demo stack and seed (58). Needs `python3` and `PyYAML`.
 
 ## Other labs in this series
 
