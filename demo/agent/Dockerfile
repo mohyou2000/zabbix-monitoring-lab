@@ -3,9 +3,13 @@
 #
 #   docker compose -f docker-compose.demo.yml build agent
 #
+# The base tag is a build argument so the 8.0 stack can build the same image
+# against its own agent: docker-compose.8.0.yml passes the 8.0 tag.
+#
 # Lab / learning project.
 
-FROM zabbix/zabbix-agent2:alpine-7.0-latest
+ARG AGENT_BASE=zabbix/zabbix-agent2:alpine-7.0-latest
+FROM ${AGENT_BASE}
 
 USER root
 RUN apk add --no-cache python3

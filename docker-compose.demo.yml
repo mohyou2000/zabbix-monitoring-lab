@@ -9,6 +9,9 @@
 # Defaults are lab values and work with no .env file. Override any of them in
 # the environment (POSTGRES_PASSWORD, AGENT_HOST, ZABBIX_USER, ...).
 #
+# docker-compose.8.0.yml is this file on the Zabbix 8.0 tags, for exam practice.
+# When a service changes here, change it there too.
+#
 # Every published port is bound to 127.0.0.1, so the stack is reachable from
 # this machine only. The trapper port is not published at all: the seed pushes
 # from inside the compose network. Do not widen these bindings on a machine

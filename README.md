@@ -10,7 +10,7 @@ A Docker Compose lab to practice Zabbix: server, web UI, PostgreSQL, and a local
 make check
 ```
 
-392 checks, none of which need Docker or a Zabbix server: the three compose files against their env files, including a check that every published port is bound to 127.0.0.1 (54), the validator's own tests against deliberately widened and duplicated ports (16), the five templates (138), the template validator's own tests against broken copies of one (19), the API toolkit against a mock JSON-RPC server (20), the NOC collector against a saved `/proc` tree (35), the trapper sender against a mock trapper (32), the HAProxy collector against saved `show stat` output and a TCP socket (20), and the demo stack and seed (58). Needs `python3` and `PyYAML`.
+412 checks, none of which need Docker or a Zabbix server: the four compose files against their env files, including a check that every published port is bound to 127.0.0.1 (73), the validator's own tests against deliberately widened and duplicated ports (17), the five templates (138), the template validator's own tests against broken copies of one (19), the API toolkit against a mock JSON-RPC server (20), the NOC collector against a saved `/proc` tree (35), the trapper sender against a mock trapper (32), the HAProxy collector against saved `show stat` output and a TCP socket (20), and the demo stack and seed (58). Needs `python3` and `PyYAML`.
 
 ## One-command demo
 ```bash
@@ -20,6 +20,14 @@ Zabbix server, frontend and agent 2 come up with this repo's userparameter check
 
 Zabbix http://localhost:8080 (Admin / zabbix) - Grafana http://localhost:3000, which opens straight on the demo dashboard read-only (sign in as admin / admin to edit). Both are bound to 127.0.0.1: the stack is reachable from this machine only. `make down` stops it, `make clean` wipes the volumes. The seed pushes one value above the template threshold on purpose, so there is a real open problem to look at. `docs/demo.md` covers what comes up, what the seed does and what can go wrong.
 
+## The same lab on Zabbix 8.0 (exam practice)
+```bash
+make demo80
+```
+Same stack as `make demo`, on the Zabbix version the Certified Specialist exam runs: `docker-compose.8.0.yml` puts the server, frontend and agent 2 on the `alpine-8.0-latest` tags and moves the host ports to 8081 and 3001, so this stack runs beside the 7.0 lab instead of replacing it. It uses its own compose project (`zabbix80`), so its database and Grafana volume never touch the 7.0 ones. Zabbix http://localhost:8081 (Admin / zabbix) - Grafana http://localhost:3001. `make seed80` re-runs the seed, `make down80` stops it, `make clean80` wipes it. The 7.0 lab stays the default: nothing in the default path changed.
+
+Two things decide whether the repo's own content carries over to 8.0, and both are settled in the files here rather than assumed. The agent's config file is mounted at `/etc/zabbix/zabbix_agent2.d/noc_checks.conf`, which both the 7.0 and the 8.0 agent 2 entrypoints include. The templates are exported in 6.0 format; Zabbix converts an older export forward on import, and the 8.0 import code carries the full 6.0 -> 7.4 converter chain, so the seed imports them as they are. The agent's base image tag is a build argument in `demo/agent/Dockerfile`, so the 8.0 file builds the same image against the 8.0 agent instead of the 7.0 one.
+
 ## Run
 ```bash
 cp .env.example .env   # change the passwords
@@ -27,7 +35,7 @@ docker compose up -d
 ```
 Web UI: http://localhost:8080 (default login Admin / zabbix, change it right away).
 
-Every published port in the three compose files is bound to 127.0.0.1, so the stack answers on this machine only and `scripts/validate_compose.py` fails if that changes. The server's 10051 mapping exists for agents outside the compose network: an agent on another host needs it widened to the address that host reaches, deliberately, one line in `docker-compose.yml`.
+Every published port in the four compose files is bound to 127.0.0.1, so the stack answers on this machine only and `scripts/validate_compose.py` fails if that changes. The server's 10051 mapping exists for agents outside the compose network: an agent on another host needs it widened to the address that host reaches, deliberately, one line in `docker-compose.yml`.
 
 `docs/architecture.md` has a one-page diagram of how the pieces fit: who talks to whom, and which file is responsible for what.
 

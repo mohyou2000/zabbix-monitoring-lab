@@ -105,8 +105,8 @@ def validate(compose_path, env_path):
             continue          # has a fallback in the file, nothing to document
         check("{}: ${{{}}} documented in {}".format(compose_path, var, env_path), var in env_vars)
 
-    # Zabbix 7.0 image conventions, regression checks for past mistakes:
-    # verified against zabbix-docker branch 7.0, templates/entrypoints/.
+    # Zabbix image conventions, regression checks for past mistakes: verified
+    # against zabbix-docker templates/entrypoints/ on branches 7.0 and 8.0.
     for name, svc in services.items():
         image = str(svc.get("image", ""))
         env = svc.get("environment", []) or []
@@ -114,12 +114,13 @@ def validate(compose_path, env_path):
             env = dict(e.split("=", 1) if "=" in e else (e, "") for e in env)
         if "zabbix-web" in image:
             check("{}: web '{}' leaves ZBX_SERVER_HOST unset "
-                  "(7.0 frontend autodiscovers the active HA node from the DB)"
+                  "(the frontend reads the server address from the DB, "
+                  "the entrypoint does not use this variable)"
                   .format(compose_path, name),
                   "ZBX_SERVER_HOST" not in env)
         if "zabbix-agent2" in image:
             check("{}: agent2 '{}' does not use ZBX_SERVER_ACTIVE "
-                  "(ignored by the 7.0 entrypoint, use ZBX_ACTIVESERVERS)"
+                  "(the entrypoint reads ZBX_ACTIVESERVERS instead; checked on 7.0 and 8.0)"
                   .format(compose_path, name),
                   "ZBX_SERVER_ACTIVE" not in env)
             active = str(env.get("ZBX_ACTIVESERVERS", ""))

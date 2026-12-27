@@ -8,11 +8,14 @@ Run from the repo root:
     python3 tests/test_validate_compose.py
 """
 
+import glob
 import os
 import re
 import subprocess
 import sys
 import tempfile
+
+import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -51,11 +54,21 @@ def main():
     # ---- the repo as it stands ---------------------------------------------
     proc = run()
     check("the repo passes with no arguments", proc.returncode == 0)
-    for name in ("docker-compose.yml", "docker-compose.ha.yml", "docker-compose.demo.yml"):
+    compose_files = sorted(glob.glob(os.path.join(ROOT, "docker-compose*.yml")))
+    for path in compose_files:
+        name = os.path.basename(path)
         check("the run covers {}".format(name),
               "{} parses as YAML".format(name) in proc.stdout)
+    # Count the published ports from the files themselves, so a new compose
+    # file cannot be added without its ports being checked.
+    expected = 0
+    for path in compose_files:
+        with open(path) as handle:
+            services = yaml.safe_load(handle).get("services", {}) or {}
+        for svc in services.values():
+            expected += len(svc.get("ports", []) or [])
     check("every published port is checked for loopback",
-          proc.stdout.count("publishes") == 7)
+          proc.stdout.count("publishes") == expected)
 
     proc = run("docker-compose.yml:.env.example")
     check("an explicit compose:env argument still works", proc.returncode == 0)

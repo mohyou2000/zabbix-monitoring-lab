@@ -3,8 +3,11 @@
 # Lab / learning project.
 
 COMPOSE ?= docker compose -f docker-compose.demo.yml
+# The 8.0 stack runs under its own project name so its database and Grafana
+# volume never touch the 7.0 lab's, and on its own ports so both can run.
+COMPOSE80 ?= docker compose -p zabbix80 -f docker-compose.8.0.yml
 
-.PHONY: demo seed down clean check urls
+.PHONY: demo demo80 seed seed80 down down80 clean clean80 check urls urls80
 
 demo:
 	$(COMPOSE) up -d --build
@@ -21,8 +24,29 @@ urls:
 	@echo "Grafana:         http://localhost:3000  (opens on the demo dashboard read-only; admin / admin to edit)"
 	@echo "The seed pushes one value above the template threshold, so a problem is open on purpose."
 
+demo80:
+	$(COMPOSE80) up -d --build
+	$(COMPOSE80) run --rm seed
+	@$(MAKE) urls80
+
+seed80:
+	$(COMPOSE80) run --rm seed
+
+urls80:
+	@echo ""
+	@echo "Zabbix 8.0 frontend: http://localhost:8081  (Admin / zabbix)"
+	@echo "Grafana 8.0 demo:    http://localhost:3001"
+	@echo "Same lab as the 7.0 stack, on the version the exam runs. Its volumes are separate:"
+	@echo "this stack never touches the 7.0 database."
+
 down:
 	$(COMPOSE) down
+
+down80:
+	$(COMPOSE80) down
+
+clean80:
+	$(COMPOSE80) down -v
 
 clean:
 	$(COMPOSE) down -v

@@ -41,7 +41,7 @@ service.
         +--------------------------------------------------------------+
 ```
 
-Every published port in the three compose files is bound to 127.0.0.1, so the
+Every published port in the four compose files is bound to 127.0.0.1, so the
 stack answers on this machine only. The server's 10051 mapping is there for an
 agent outside the compose network; the agent inside the stack reaches the
 server by service name, so widening that mapping is only needed for an external
@@ -108,7 +108,7 @@ steps are written down there because a two-node setup is easy to get wrong.
 | `scripts/health_check.py` | first look after a change: version, host count, problems |
 | `demo/seed/seed.py` | makes the demo show something without manual clicks |
 | `demo/grafana/` | datasource, dashboard and provisioning for the demo |
-| `scripts/validate_compose.py` | checks the three compose files against their env files |
+| `scripts/validate_compose.py` | checks the four compose files against their env files |
 | `scripts/validate_templates.py` | checks the templates before they reach a server |
 
 ## What runs without a server

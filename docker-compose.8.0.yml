@@ -1,0 +1,119 @@
+# Zabbix 8.0 variant of the one-command demo, for exam practice on the version
+# the exam runs. Same services and same seed job as docker-compose.demo.yml,
+# with the three Zabbix images on the 8.0 tags and the host ports moved so this
+# stack can run next to the 7.0 one:
+#
+#   make demo80                   # up + seed, then prints the URLs
+#   docker compose -p zabbix80 -f docker-compose.8.0.yml up -d --build
+#
+# The project name keeps its own volumes, so the 8.0 database and the 7.0 one
+# never touch: the 7.0 lab stays exactly as it is, and this stack is disposable.
+#
+# Every published port is bound to 127.0.0.1, as in the 7.0 file.
+#
+# Lab / learning project. Not production work.
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-zabbix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zabbix_lab_password}
+      POSTGRES_DB: ${POSTGRES_DB:-zabbix}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  server:
+    image: zabbix/zabbix-server-pgsql:alpine-8.0-latest
+    environment:
+      DB_SERVER_HOST: db
+      POSTGRES_USER: ${POSTGRES_USER:-zabbix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zabbix_lab_password}
+      POSTGRES_DB: ${POSTGRES_DB:-zabbix}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-8.0-latest
+    environment:
+      DB_SERVER_HOST: db
+      POSTGRES_USER: ${POSTGRES_USER:-zabbix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zabbix_lab_password}
+      POSTGRES_DB: ${POSTGRES_DB:-zabbix}
+      PHP_TZ: ${PHP_TZ:-Africa/Casablanca}
+      # ZBX_SERVER_HOST is intentionally unset: the 7.0 web entrypoint ignores
+      # it, the frontend discovers the server through the database.
+    depends_on:
+      - server
+    ports:
+      - "127.0.0.1:8081:8080"
+
+  # The stock agent 2 image has no python, so the demo builds one with it and
+  # mounts the collector and its UserParameter file into the container.
+  agent:
+    build:
+      context: .
+      dockerfile: demo/agent/Dockerfile
+      args:
+        AGENT_BASE: zabbix/zabbix-agent2:alpine-8.0-latest
+    environment:
+      ZBX_HOSTNAME: ${AGENT_HOST:-lab-agent-01}
+      ZBX_SERVER_HOST: server
+    volumes:
+      - ./scripts/noc_checks.py:/etc/zabbix/scripts/noc_checks.py:ro
+      - ./scripts/noc_checks.conf:/etc/zabbix/zabbix_agent2.d/noc_checks.conf:ro
+    depends_on:
+      - server
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_INSTALL_PLUGINS: alexanderzobnin-zabbix-app
+      # The dashboard opens for anyone on this machine, read-only. Editing needs
+      # the admin login below, which is the Grafana lab default.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/zabbix-lab-demo.json
+      ZABBIX_USER: ${ZABBIX_USER:-Admin}
+      ZABBIX_PASSWORD: ${ZABBIX_PASSWORD:-zabbix}
+    volumes:
+      - ./demo/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./demo/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      - web
+
+  # Runs on demand (`make demo` or `make seed`), not with every `up`.
+  seed:
+    profiles: ["seed"]
+    image: python:3.12-alpine
+    environment:
+      ZABBIX_URL: http://web:8080/api_jsonrpc.php
+      ZABBIX_USER: ${ZABBIX_USER:-Admin}
+      ZABBIX_PASSWORD: ${ZABBIX_PASSWORD:-zabbix}
+      AGENT_HOST: ${AGENT_HOST:-lab-agent-01}
+      TRAPPER_SERVER: server
+      TRAPPER_PORT: "10051"
+      REPO_ROOT: /repo
+      DEMO_LOAD_VALUE: ${DEMO_LOAD_VALUE:-5.00}
+    volumes:
+      - .:/repo:ro
+    command: ["python3", "/repo/demo/seed/seed.py"]
+    depends_on:
+      - web
+      - agent
+    restart: "no"
+
+volumes:
+  pgdata:
+  grafanadata:
