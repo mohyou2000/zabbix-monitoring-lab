@@ -32,6 +32,7 @@ Lab / learning project. Standard library only.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -87,8 +88,11 @@ def rpc(config, method, params, token=None, timeout=20):
     except (urllib.error.URLError, OSError, ValueError) as exc:
         raise SeedError("{} failed: {}".format(method, exc))
     if "error" in body:
-        raise SeedError("{} returned {}: {}".format(
-            method, body["error"].get("message"), body["error"].get("data", "")))
+        error = body["error"]
+        detail = error.get("data") or ""
+        if detail:
+            raise SeedError("{} returned {}: {}".format(method, error.get("message"), detail))
+        raise SeedError("{} returned {}".format(method, error.get("message")))
     return body["result"]
 
 
@@ -118,6 +122,48 @@ def login(config, dry_run):
     return token
 
 
+def import_succeeded(result):
+    """True when configuration.import did what was asked.
+
+    A current server answers with per-entity counts and a `failed` tally; older
+    ones answer with a bare boolean.
+    """
+    if result is True:
+        return True
+    if not result:
+        return False
+    if isinstance(result, dict) and result.get("failed"):
+        return False
+    return True
+
+
+def import_failure(relative, source, config, detail):
+    """The message a failed import prints: what broke, and the one-line fix."""
+    match = re.search(r"^\s*version:\s*'?([0-9][0-9.]*)'?\s*$", source, re.MULTILINE)
+    export_version = match.group(1) if match else "not found in the file"
+    server = config.get("api_version") or "unknown"
+    target = ".".join(server.split(".")[:2]) if re.match(r"^\d+\.\d+", server) else "the server version"
+    if export_version == target:
+        advice = ("The export version already matches the server, so the version is probably "
+                  "not what broke: read the server's answer above. If it points at the format, "
+                  "re-export the template from this server and replace the file.")
+    else:
+        advice = ("The exports here are written in 6.0 format, and a newer server converts "
+                  "them forward on import. If that conversion does not fit, the fix is one line "
+                  "in the export: set version: '{}' at the top of {} and run the seed again."
+                  .format(target, relative))
+    return (
+        "the template import failed. This is the step that breaks first when the "
+        "Zabbix version moves.\n"
+        "  file: {relative}\n"
+        "  version in the export: {export}\n"
+        "  server version: {server}\n"
+        "  the server answered: {detail}\n"
+        "{advice}"
+        .format(relative=relative, export=export_version, server=server, detail=detail,
+                advice=advice))
+
+
 def import_templates(config, token, dry_run):
     for relative in TEMPLATES:
         path = os.path.join(config["repo_root"], relative)
@@ -126,8 +172,13 @@ def import_templates(config, token, dry_run):
         if dry_run:
             print("would import {} ({} bytes)".format(relative, len(source)))
             continue
-        result = rpc(config, "configuration.import",
-                     {"format": "yaml", "rules": IMPORT_RULES, "source": source}, token)
+        try:
+            result = rpc(config, "configuration.import",
+                         {"format": "yaml", "rules": IMPORT_RULES, "source": source}, token)
+        except SeedError as exc:
+            raise SeedError(import_failure(relative, source, config, exc))
+        if not import_succeeded(result):
+            raise SeedError(import_failure(relative, source, config, "{}".format(result)))
         print("imported {}: {}".format(relative, result))
 
 
@@ -201,7 +252,7 @@ def main(argv=None):
     config = settings()
     print("repo root: {}".format(config["repo_root"]))
     try:
-        wait_for_api(config, args.dry_run)
+        config["api_version"] = wait_for_api(config, args.dry_run)
         token = login(config, args.dry_run)
         import_templates(config, token, args.dry_run)
         ensure_host(config, token, args.dry_run)

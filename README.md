@@ -28,6 +28,8 @@ Same stack as `make demo`, on the Zabbix version the Certified Specialist exam r
 
 Two things decide whether the repo's own content carries over to 8.0, and both are settled in the files here rather than assumed. The agent's config file is mounted at `/etc/zabbix/zabbix_agent2.d/noc_checks.conf`, which both the 7.0 and the 8.0 agent 2 entrypoints include. The templates are exported in 6.0 format; Zabbix converts an older export forward on import, and the 8.0 import code carries the full 6.0 -> 7.4 converter chain, so the seed imports them as they are. The agent's base image tag is a build argument in `demo/agent/Dockerfile`, so the 8.0 file builds the same image against the 8.0 agent instead of the 7.0 one.
 
+If the seed fails, the template import is the first thing to look at, because that is the step a version move breaks first: the exports here are in 6.0 format and the server converts them forward on import. The seed names the file it was importing, prints the server's answer and both versions, and `make seed80` repeats the fix at the end of the run: set the `version:` line at the top of that export to the server's version, then run `make seed80` again.
+
 ## Run
 ```bash
 cp .env.example .env   # change the passwords
@@ -84,7 +86,7 @@ Both halves run without a server. `python3 tests/test_noc_checks.py` drives the 
 make check
 ```
 
-412 checks, none of which need Docker or a Zabbix server: the four compose files against their env files, including a check that every published port is bound to 127.0.0.1 (73), the validator's own tests against deliberately widened and duplicated ports (17), the five templates (138), the template validator's own tests against broken copies of one (19), the API toolkit against a mock JSON-RPC server (20), the NOC collector against a saved `/proc` tree (35), the trapper sender against a mock trapper (32), the HAProxy collector against saved `show stat` output and a TCP socket (20), and the demo stack and seed (58). Needs `python3` and `PyYAML`.
+420 checks, none of which need Docker or a Zabbix server: the four compose files against their env files, including a check that every published port is bound to 127.0.0.1 (73), the validator's own tests against deliberately widened and duplicated ports (17), the five templates (138), the template validator's own tests against broken copies of one (19), the API toolkit against a mock JSON-RPC server (20), the NOC collector against a saved `/proc` tree (35), the trapper sender against a mock trapper (32), the HAProxy collector against saved `show stat` output and a TCP socket (20), and the demo stack and seed (66), including a server that refuses the template import. Needs `python3` and `PyYAML`.
 
 ## Other labs in this series
 

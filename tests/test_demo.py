@@ -37,6 +37,7 @@ DASHBOARD = os.path.join(ROOT, "demo", "grafana", "dashboards", "zabbix-lab-demo
 
 API_PORT = 18190
 TRAPPER_PORT = 18191
+FAIL_PORT = 18192
 API_STATE = "/tmp/demo_api_state.jsonl"
 TRAPPER_STATE = "/tmp/demo_trapper_state.jsonl"
 
@@ -227,6 +228,44 @@ def main():
     finally:
         api.terminate()
         trapper.terminate()
+
+    # A server that refuses the import. The seed has to name the step, the file
+    # and the fix, because this is where a version move shows up first.
+    fail_state = "/tmp/demo_import_fail.jsonl"
+    if os.path.exists(fail_state):
+        os.remove(fail_state)
+    fail_api = subprocess.Popen(
+        [sys.executable, MOCK_API, "--port", str(FAIL_PORT), "--state", fail_state],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        env=dict(os.environ, MOCK_IMPORT_FAILS="1", MOCK_API_VERSION="8.0.1"))
+    try:
+        check("the refusing mock API is listening", wait_for_port(FAIL_PORT))
+        proc = run_seed({"ZABBIX_URL": "http://127.0.0.1:{}/api_jsonrpc.php".format(FAIL_PORT),
+                         "API_TIMEOUT": "10"})
+        check("a refused import exits 1", proc.returncode == 1)
+        check("a refused import says which step broke",
+              "the template import failed" in proc.stderr)
+        check("a refused import names the file and both versions",
+              "template_app_noc_checks_by_agent.yaml" in proc.stderr
+              and "version in the export: 6.0" in proc.stderr
+              and "server version: 8.0.1" in proc.stderr)
+        check("a refused import repeats the server's answer",
+              "Unsupported export version" in proc.stderr)
+        check("a refused import gives the one-line fix", "version: '8.0'" in proc.stderr)
+        check("a refused import prints no traceback", "Traceback" not in proc.stderr)
+    finally:
+        fail_api.terminate()
+
+    # The result shapes a real server reports for an import.
+    probe = subprocess.run(
+        [sys.executable, "-c",
+         "import sys; sys.path.insert(0, {!r}); import seed;"
+         "print(seed.import_succeeded(True), seed.import_succeeded({{'failed': 0}}),"
+         " seed.import_succeeded({{'failed': 2}}), seed.import_succeeded(False),"
+         " seed.import_succeeded({{}}))".format(os.path.join(ROOT, "demo", "seed"))],
+        capture_output=True, text=True)
+    check("the import result is read the way a server reports it",
+          probe.stdout.strip() == "True True False False False")
 
     print()
     if failures:

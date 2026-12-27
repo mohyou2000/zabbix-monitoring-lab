@@ -26,11 +26,20 @@ urls:
 
 demo80:
 	$(COMPOSE80) up -d --build
-	$(COMPOSE80) run --rm seed
-	@$(MAKE) urls80
+	@$(MAKE) --no-print-directory seed80
+	@$(MAKE) --no-print-directory urls80
 
+# The template import is the step that breaks first on a newer Zabbix, so a
+# failure here says so instead of ending on a bare "Error 1".
 seed80:
-	$(COMPOSE80) run --rm seed
+	@$(COMPOSE80) run --rm seed || { \
+		echo ""; \
+		echo "The seed failed. On a newer Zabbix the template import is the first thing to look at:"; \
+		echo "the templates here are exported in 6.0 format and the server converts them forward on import."; \
+		echo "The seed printed the server's answer and the file above. The fix is one line in that export:"; \
+		echo "set version: '<server version>' at the top of templates/*.yaml, then run make seed80 again."; \
+		exit 1; \
+	}
 
 urls80:
 	@echo ""

@@ -13,6 +13,7 @@ Lab / learning project.
 
 import argparse
 import json
+import os
 import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -41,6 +42,14 @@ STATE_PATH = None
 NEXT_HOSTID = [10090]
 
 
+class RpcError(Exception):
+    """An answer the API would give as a JSON-RPC error, not a result."""
+
+    def __init__(self, message, code=-32602):
+        super().__init__(message)
+        self.code = code
+
+
 def record(entry):
     with open(STATE_PATH, "a") as handle:
         handle.write(json.dumps(entry) + "\n")
@@ -51,7 +60,8 @@ AUTH_HEADER = [None]
 
 def handle_method(method, params):
     if method == "apiinfo.version":
-        return "6.0.5"
+        # MOCK_API_VERSION lets a test pretend to be the server a run is aimed at.
+        return os.environ.get("MOCK_API_VERSION", "6.0.5")
     if method == "hostgroup.get":
         wanted = (params or {}).get("filter", {}).get("name")
         return [g for g in GROUPS if not wanted or g["name"] in wanted]
@@ -69,6 +79,10 @@ def handle_method(method, params):
     if method == "configuration.import":
         record({"method": "configuration.import", "params": params,
                 "authorization": AUTH_HEADER[0]})
+        # MOCK_IMPORT_FAILS makes the import answer the way a server does when it
+        # cannot read the export, so the seed's failure path can be driven offline.
+        if os.environ.get("MOCK_IMPORT_FAILS"):
+            raise RpcError("Invalid params. Unsupported export version 6.0.")
         # The imported templates become visible to template.get, like a real server.
         imported = []
         for name in re.findall(r"^\s*template:\s*(\S.*?)\s*$", params.get("source", ""),
@@ -101,6 +115,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             result = handle_method(body["method"], body.get("params"))
             reply = {"jsonrpc": "2.0", "result": result, "id": body.get("id")}
+        except RpcError as exc:
+            reply = {"jsonrpc": "2.0", "error": {"code": exc.code, "message": str(exc)},
+                     "id": body.get("id")}
         except ValueError as exc:
             reply = {"jsonrpc": "2.0", "error": {"code": -32601, "message": str(exc)}, "id": body.get("id")}
         data = json.dumps(reply).encode()
